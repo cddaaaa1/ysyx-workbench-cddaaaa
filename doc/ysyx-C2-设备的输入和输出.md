@@ -83,9 +83,19 @@ void video_test() {
 
 // 向屏幕(x * w, y * h)坐标处绘制w*h的矩形图
 io_write(AM_GPU_FBDRAW, x * w, y * h, color_buf, w, h, false); 
-```s
+```
 
-
+### 屏幕保护程序
+```c
+void draw(uint32_t color) {
+  // change the code below  
+  static uint32_t color_buf[400 * 300];
+  for (int i = 0; i < 400 * 300; i++) {
+    color_buf[i] = color;
+  }
+  io_write(AM_GPU_FBDRAW, 0, 0, color_buf, 400, 300, true); // 再屏幕（0 , 0） 绘制大小为400*300的矩形图 
+}
+```
 
 TODO: 
 1. video_test(), drain_keys()的调用链
