@@ -434,6 +434,51 @@ y=2      . . D E F . . .
 - 因此 E 在屏幕上：横坐标 ctl->x + col = 3，纵坐标 ctl->y + row = 2。
 - 从屏幕第一个像素开始，找到E需要先跳过2整整行，及 （ctl->y + row）* screen_w 个像素，然后再跳过3（ctl->x + col）个像素
 
-TODO: 
-1. 完整的printf 
-2. 运行演示程序
+
+## NPC 输入输出
+
+### NPC 添加串口和时钟
+
+**AM侧**
+
+```c
+void putch(char ch) {
+  *(volatile uint32_t *) SERIAL_PORT = ch;  // outl(SERIAL_PORT,ch); 
+}
+```
+
+**npc侧-pmem**
+
+```c
+void pmem_write(uint32_t waddr, uint32_t wdata, char wmask)
+{
+  if (waddr == SERIAL_PORT) {
+    fputc(wdata & 0xff,stderr);
+    return;
+  }
+
+//......
+} 
+```
+
+### NPC 添加时钟
+
+**AM侧**
+
+和NEMU相同，读`RTC_ADDR`, `RTC_ADDR + 4` 分别获得时钟低32位和高32位
+
+**npc侧-pmem**
+
+```c
+uint32_t pmem_read(uint32_t raddr)
+{	
+
+  if (raddr == 0x20000000) { return get_time() & 0xffffffff;}
+  else if (raddr == 0x20000004) { return get_time() >> 32; }
+  // ......
+}
+```
+
+### 运行字符版本红白机
+
+成功运行字符版本，暂不支持键盘和VGA显示
