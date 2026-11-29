@@ -73,5 +73,6 @@ bool init_monitor(int argc, char *argv[]) {
   init_sdb();
 
   if (batch) sdb_set_batch_mode();
+  get_time(); // get start time 
   return true;
 }

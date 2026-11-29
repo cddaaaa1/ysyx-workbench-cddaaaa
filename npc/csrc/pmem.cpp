@@ -5,14 +5,9 @@
 #include <assert.h>
 #include "include/pmem.h"
 #include "include/macro.h"
-
-#define UART16550    0x10000000
-#define UART_REG_TX  (UART16550 + 0x0) 
-#define UART_REG_LC  (UART16550 + 0x3) 
-#define UART_REG_LS  (UART16550 + 0x5) 
-#define UART_REG_MASK 0x7          
-#define UART_LS_TFE  0x20             
-#define UART_LC_DLAB 0x80             
+#include <sys/time.h>
+         
+#define SERIAL_PORT  0x10000000
 
 static uint8_t g_uart_lc = 0; 
 
@@ -65,12 +60,26 @@ static int addr_valid(uint32_t addr)
   return 1;
 }
 
+unsigned long long get_time() {
+  struct timeval now;
+  if (gettimeofday(&now, NULL) != 0) {
+    perror("gettimeofday");
+    abort();
+  }
+
+  unsigned long long current_us =
+      (unsigned long long)now.tv_sec * 1000000ULL
+      + (unsigned long long)now.tv_usec;
+
+  static const unsigned long long start_us = current_us;
+  return current_us - start_us;
+}
+
 uint32_t pmem_read(uint32_t raddr)
 {	
-  if ((raddr & ~UART_REG_MASK) == UART16550) {
-    uint32_t v = (raddr == UART_REG_LS) ? UART_LS_TFE : 0;
-    return (v << ((raddr & 0x3u) * 8u));
-  }
+
+  if (raddr == 0x20000000) { return get_time() & 0xffffffff;}
+  else if (raddr == 0x20000004) { return get_time() >> 32; }
 
   uint32_t addr = raddr & ~0x3u;
   if (!addr_valid(raddr))
@@ -87,11 +96,8 @@ uint32_t pmem_read(uint32_t raddr)
 
 void pmem_write(uint32_t waddr, uint32_t wdata, char wmask)
 {
-
-  if ((waddr & ~UART_REG_MASK) == UART16550) {
-    uint8_t b = (uint8_t)(wdata >> ((waddr & 0x3u) * 8u));
-    if      (waddr == UART_REG_LC)      g_uart_lc = b;
-    else if (waddr  == UART_REG_TX && !(g_uart_lc & UART_LC_DLAB)) fputc(b, stderr);
+  if (waddr == SERIAL_PORT) {
+    fputc(wdata & 0xff,stderr);
     return;
   }
 
