@@ -8,6 +8,7 @@
 !/nanos-lite/*
 !/navy-apps/*
 !/npc/*
+!/npc-chisel/**
 !/nvboard/*
 !/doc/*
 !Makefile
