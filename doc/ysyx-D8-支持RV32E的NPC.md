@@ -255,6 +255,7 @@ void halt(int code) {
 
 ![教科书架构图](../pic/D8-教科书架构图.png)
 
+![我的npc架构图](../pic/D8-我的npc架构图.png)
 
 ### 支持RV32E指令
 
