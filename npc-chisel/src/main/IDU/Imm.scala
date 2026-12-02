@@ -6,7 +6,7 @@ import npc.ControlCodes._
 
 class IMM extends Module {
   val io = IO(new Bundle {
-    val inst    = Input(UInt(32.W))
+    val inst     = Input(UInt(32.W))
     val imm_type = Input(UInt(3.W))
     val imm_ext  = Output(UInt(32.W))
   })

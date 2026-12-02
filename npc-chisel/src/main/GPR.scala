@@ -16,9 +16,9 @@ class gprWriteIO() extends Bundle{
 }
 
 class gprIO() extends Bundle{
-  val read = new gprReadIO()
+  val read  = new gprReadIO()
   val write = new gprWriteIO()
-  val a0 = Output(UInt(32.W))
+  val a0    = Output(UInt(32.W))
 }
 
 class GPR extends Module{

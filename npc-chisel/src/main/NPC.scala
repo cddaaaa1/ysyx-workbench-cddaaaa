@@ -15,10 +15,10 @@ class NPC extends Module {
   exu.io.in  :<>= idu.io.out
   lsu.io.in  :<>= exu.io.out
   wbu.io.in  :<>= lsu.io.out
-  wbu.io.a0  := gpr.io.a0
+  wbu.io.a0    := gpr.io.a0
   gpr.io.write := wbu.io.gpr
-  
 
-  ifu.io.redirect := exu.io.out.bits.redirect
+
+  ifu.io.redirect        := exu.io.out.bits.redirect
   ifu.io.redirect_target := exu.io.out.bits.redirect_target
 }

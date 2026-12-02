@@ -15,7 +15,7 @@ class ALU extends Module {
 
   val shamt = io.b(4, 0)
 
-  io.result := 0.U
+  io.result     := 0.U
   io.cmp_result := false.B
 
   switch(io.alu_op) {
@@ -31,13 +31,13 @@ class ALU extends Module {
 
     is(AluSlt) {
       val lt = io.a.asSInt < io.b.asSInt
-      io.result := lt.asUInt
+      io.result     := lt.asUInt
       io.cmp_result := lt
     }
 
     is(AluSltu) {
       val lt = io.a < io.b
-      io.result := lt.asUInt
+      io.result     := lt.asUInt
       io.cmp_result := lt
     }
 
