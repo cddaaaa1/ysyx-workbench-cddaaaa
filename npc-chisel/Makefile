@@ -14,7 +14,7 @@ ifneq ($(SIM),verilator)
 $(error SIM must be verilator; got "$(SIM)")
 endif
 
-TOPNAME := NPC
+TOPNAME := TOP
 IMG ?= $(abspath $(NPC_HOME)/../am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin)
 SIM_BIN := $(NPC_HOME)/build/sim/sim-$(TOPNAME)
 CSRC_DIR := $(NPC_HOME)/csrc
@@ -26,7 +26,7 @@ LDFLAGS += -lreadline
 NPC_ARGS ?= $(if $(filter 1,$(BATCH)),-b) --log=$(NPC_HOME)/build/sim/npc-log.txt
 
 VERILATOR_CFLAGS  := -MMD -O3 --x-assign fast --x-initial fast --noassert --trace
-VERILATOR_CFLAGS  += --build -j $(shell nproc) -cc --exe --top-module $(TOPNAME)
+VERILATOR_CFLAGS  += --build -j $(shell nproc) -cc --exe --top-module $(TOPNAME) --l2-name top
 VERILATOR_CFLAGS  += --timescale 1ns/1ns --no-timing -Wno-fatal --autoflush
 
 ifneq ($(WAVE),)
@@ -95,7 +95,7 @@ wave:
 	gtkwave $(VCD) &
 
 lint: verilog
-	$(VERILATOR) --lint-only --top-module $(TOPNAME) -F $(NPC_HOME)/build/rtl/filelist.f
+	$(VERILATOR) --lint-only --top-module $(TOPNAME) --l2-name top -F $(NPC_HOME)/build/rtl/filelist.f
 
 clean:
 	$(RM) -r $(NPC_HOME)/build

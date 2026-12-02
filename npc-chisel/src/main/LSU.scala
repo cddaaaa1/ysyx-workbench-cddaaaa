@@ -20,6 +20,7 @@ class LSU extends Module {
   val io = IO(new Bundle {
     val in  = Flipped(Decoupled(new ExuOut))
     val out = Decoupled(new LsuOut)
+    val mem = Flipped(new MemIO)
   })
 
   val byteOffset = io.in.bits.alu_result(1, 0)
@@ -38,15 +39,14 @@ class LSU extends Module {
   val isStore    = WireDefault(false.B)
   val signExtend = WireDefault(false.B)
 
-  val mem          = Module(new MEM)
-  val readByte     = (mem.io.rdata >> byteShift)(7, 0)
-  val readHalf     = (mem.io.rdata >> halfShift)(15, 0)
+  val readByte     = (io.mem.rdata >> byteShift)(7, 0)
+  val readHalf     = (io.mem.rdata >> halfShift)(15, 0)
   val extendedByte = Cat(Fill(24, signExtend && readByte(7)), readByte)
   val extendedHalf = Cat(Fill(16, signExtend && readHalf(15)), readHalf)
   val rdata        = MuxLookup(size, extendedByte)(Seq(
     byteSize -> extendedByte,
     halfSize -> extendedHalf,
-    wordSize -> mem.io.rdata
+    wordSize -> io.mem.rdata
   ))
 
   switch(io.in.bits.ctrl_signals.lsu.lsu_op) {
@@ -94,12 +94,12 @@ class LSU extends Module {
 
   val active = io.in.valid && !reset.asBool
 
-  mem.io.clk   := clock
-  mem.io.addr  := io.in.bits.alu_result
-  mem.io.ren   := active && isLoad
-  mem.io.wen   := io.in.fire && !reset.asBool && isStore
-  mem.io.wdata := wdata
-  mem.io.wmask := wmask
+  io.mem.clk   := clock
+  io.mem.addr  := io.in.bits.alu_result
+  io.mem.ren   := active && isLoad
+  io.mem.wen   := io.in.fire && !reset.asBool && isStore
+  io.mem.wdata := wdata
+  io.mem.wmask := wmask
 
   io.in.ready  := io.out.ready
   io.out.valid := io.in.valid

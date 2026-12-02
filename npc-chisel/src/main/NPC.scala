@@ -3,12 +3,20 @@ package npc
 import chisel3._
 
 class NPC extends Module {
+  val io = IO(new Bundle {
+    val imem = Flipped(new MemIO)
+    val dmem = Flipped(new MemIO)
+  })
+
   val ifu = Module(new IFU)
   val idu = Module(new IDU)
   val exu = Module(new EXU)
   val lsu = Module(new LSU)
   val wbu = Module(new WBU)
   val gpr = Module(new GPR)
+
+  io.imem <> ifu.io.mem
+  io.dmem <> lsu.io.mem
 
   idu.io.gpr :<>= gpr.io.read
   idu.io.in  :<>= ifu.io.out

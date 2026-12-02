@@ -1,5 +1,5 @@
-#include "VNPC.h"
-#include "VNPC___024root.h"
+#include "VTOP.h"
+#include "VTOP___024root.h"
 #include "verilated.h"
 #include "verilated_vcd_c.h"
 #include "include/npc.h"
@@ -7,10 +7,10 @@
 
 static VerilatedContext *contextp = NULL;
 static VerilatedVcdC *tfp = NULL;
-static VNPC *top = NULL;
+static VTOP *top = NULL;
 
 static const auto &gpr_file() {
-  return top->rootp->NPC__DOT__gpr__DOT__rf_ext__DOT__Memory;
+  return top->rootp->top__DOT__npc__DOT__gpr__DOT__rf_ext__DOT__Memory;
 }
 
 int sim_gpr_count() {
@@ -27,7 +27,7 @@ bool sim_read_gpr(int index, uint32_t &value) {
 
 bool sim_read_pc(uint32_t &value) {
   if (!top) return false;
-  value = top->rootp->NPC__DOT__ifu__DOT__pcReg;
+  value = top->rootp->top__DOT__npc__DOT__ifu__DOT__pcReg;
   return true;
 }
 
@@ -54,7 +54,7 @@ void sim_reset(int cycles) {
 void sim_init(int argc, char *argv[]) {
   contextp = new VerilatedContext;
   contextp->commandArgs(argc, argv);
-  top = new VNPC{contextp};
+  top = new VTOP{contextp};
 #ifdef TRACE_ON
   tfp = new VerilatedVcdC;
   contextp->traceEverOn(true);
