@@ -7,8 +7,8 @@ ARCH ?= minirv-npc
 NPC_HOME := $(CURDIR)
 -include $(NPC_HOME)/config.mk
 
-ifneq ($(ARCH),minirv-npc)
-$(error ARCH must be minirv-npc; got "$(ARCH)")
+ifeq ($(filter minirv-npc riscv32e-npc,$(ARCH)),)
+$(error ARCH must be minirv-npc or riscv32e-npc; got "$(ARCH)")
 endif
 ifneq ($(SIM),verilator)
 $(error SIM must be verilator; got "$(SIM)")
