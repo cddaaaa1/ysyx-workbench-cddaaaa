@@ -6,6 +6,7 @@
 !*.scala
 !*.[cSh]
 !*.v
+!/src/**/*.sv
 !*.cpp
 !*.cc
 !.gitignore

@@ -1,0 +1,74 @@
+#include "VNPC.h"
+#include "VNPC___024root.h"
+#include "verilated.h"
+#include "verilated_vcd_c.h"
+#include "include/npc.h"
+#include "include/sim.h"
+
+static VerilatedContext *contextp = NULL;
+static VerilatedVcdC *tfp = NULL;
+static VNPC *top = NULL;
+
+static const auto &gpr_file() {
+  return top->rootp->NPC__DOT__gpr__DOT__rf_ext__DOT__Memory;
+}
+
+int sim_gpr_count() {
+  if (!top) return 0;
+  const auto &regs = gpr_file();
+  return sizeof(regs) / sizeof(regs[0]);
+}
+
+bool sim_read_gpr(int index, uint32_t &value) {
+  if (index < 0 || index >= sim_gpr_count()) return false;
+  value = (index == 0) ? 0 : gpr_file()[index];
+  return true;
+}
+
+bool sim_read_pc(uint32_t &value) {
+  if (!top) return false;
+  value = top->rootp->NPC__DOT__ifu__DOT__pcReg;
+  return true;
+}
+
+static void eval_and_dump() {
+  top->eval();
+  contextp->timeInc(1);
+  IFDEF(TRACE_ON, tfp->dump(contextp->time()));
+}
+
+bool sim_finished() { return contextp->gotFinish(); }
+
+void single_cycle() {
+  top->clock = 0; eval_and_dump();
+  top->clock = 1; eval_and_dump();
+}
+
+void sim_reset(int cycles) {
+  top->reset = 1;
+  while (cycles-- > 0) single_cycle();
+  top->reset = 0;
+  npc_state = NPCState{};
+}
+
+void sim_init(int argc, char *argv[]) {
+  contextp = new VerilatedContext;
+  contextp->commandArgs(argc, argv);
+  top = new VNPC{contextp};
+#ifdef TRACE_ON
+  tfp = new VerilatedVcdC;
+  contextp->traceEverOn(true);
+  top->trace(tfp, 0);
+  tfp->open("dump.vcd");
+#endif
+}
+
+void sim_cleanup() {
+  if (!top) return;
+  top->final();
+  if (tfp) { tfp->close(); delete tfp; tfp = NULL; }
+  delete top;
+  top = NULL;
+  delete contextp;
+  contextp = NULL;
+}
