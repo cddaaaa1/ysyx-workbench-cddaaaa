@@ -5,12 +5,12 @@
 !/.github/scripts/*.sh
 !/nemu/*
 !/nexus-am/*
+!/doc/**
 !/nanos-lite/*
 !/navy-apps/*
 !/npc/*
 !/npc-chisel/**
 !/nvboard/*
-!/doc/*
 !Makefile
 !README.md
 !.gitignore
@@ -29,7 +29,5 @@
 **/build/
 **/obj_dir/
 
-# Local notes
-/doc/tmp/
 
 /my-test

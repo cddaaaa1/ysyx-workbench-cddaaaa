@@ -92,11 +92,8 @@ class LSU extends Module {
     }
   }
 
-  val active = io.in.valid && !reset.asBool
-
   io.mem.clk   := clock
   io.mem.addr  := io.in.bits.alu_result
-  io.mem.ren   := active && isLoad
   io.mem.wen   := io.in.fire && !reset.asBool && isStore
   io.mem.wdata := wdata
   io.mem.wmask := wmask
