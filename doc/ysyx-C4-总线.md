@@ -91,6 +91,102 @@ class TOP extends Module {
 +-----+                         +-----+
 ```
 
+### IFU  
+
+**状态机**
+```mermaid
+stateDiagram-v2
+    [*] --> s_req
+    s_req --> s_req: reqFire
+    s_req --> s_wait_resp: reqFire
+    s_wait_resp --> s_wait_resp: respFire
+    s_wait_resp --> s_req: respFire，更新 PC
+```
+
+```scala 
+io.mem.reqValid  := state === s_req && !reset.asBool
+io.mem.respReady := state === s_wait_resp && io.out.ready && !reset.asBool
+
+io.out.valid     := state === s_wait_resp && io.mem.respValid && !reset.asBool
+```
+
+### MEM 
+
+**状态机**
+
+```mermaid
+stateDiagram-v2
+    [*] --> s_idle
+    s_idle --> s_idle: reqFire = 0
+    s_idle --> s_access: reqFire，锁存请求
+    s_access --> s_access: wait_counter > 0，计数减 1
+    s_access --> s_resp: wait_counter == 0，执行一次读写
+    s_resp --> s_resp: respReady = 0，保持 respValid 和 rdata
+    s_resp --> s_idle: respFire
+```
+
+```verilog 
+assign reqReady  = (state == s_idle) && !rst;
+assign respValid = (state == s_resp) && !rst;
+```
+
+### LSU 
+
+**状态机**
+
+```mermaid
+stateDiagram-v2
+    [*] --> s_req
+    s_req --> s_req: reqFire = 0
+    s_req --> s_wait_resp: load/store 请求握手成功
+    s_wait_resp --> s_wait_resp: respFire = 0
+    s_wait_resp --> s_req: respFire，WBU 接收结果
+
+    note right of s_req
+        非访存指令直接交给 WBU，保持 s_req
+    end note
+```
+
+```scala 
+// load 或 store 时，当EXU发出的指令有效，发出访存请求 
+io.mem.reqValid  := state === s_req && io.in.valid && (isLoad || isStore) && !reset.asBool、
+
+// 当下游及WBU就绪，接受响应
+io.mem.respReady := state === s_wait_resp && io.out.ready && !reset.asBool
+
+// 两种情况 1. 非访存指令WBU就绪就放行上游 2. 访存指令需要等待响应有效
+io.in.ready  := io.out.ready && Mux(isLoad || isStore,
+    state === s_wait_resp && io.mem.respValid,
+    state === s_req
+)
+
+// 两种情况 1. 非访存指令直接交给 WBU 2. 访存指令等响应有效后再交付
+io.out.valid := !reset.asBool && io.in.valid && Mux(isLoad || isStore,
+   state === s_wait_resp && io.mem.respValid,
+   state === s_req
+)
+```
+
+### 时序
+
+**程序**： `make -C npc-chisel sim-wave ARCH=riscv32e-npc MAXCYCLE=64   IMG="$PWD/npc/program/prog_sb.bin"`
+
+```
+PC            Code         Inst
+0x80000000    0x01400593   addi a1, zero, 20  
+0x80000004    0x0ab00613   addi a2, zero, 171 
+0x80000008    0x00c580a3   sb a2, 1(a1)  
+0x8000000c    0x0005a683   lw a3, 0(a1) 
+...
+```
+
+`gtkwave npc-chisel/dump.vcd npc-chisel/simplebus.gtkw`
+
+![prog_sb 的 SimpleBus 取指与访存时序](../pic/C4-simplebus-prog-sb-时序.png)
+
+
+### MEM   
+
 ## AXI总线协议
 
 ```
@@ -117,4 +213,8 @@ wvalid  --->  W   主机提供的写数据和字节使能有效
 bready  ---> -+   主机可以接收写响应
 ```
 
+## 其他
 
+### 复位后的第一次 SimpleBus 握手为何在波形中不可见
+
+![IFU 复位后首次取指握手不可见的波形](../pic/C4-复位后握手不可见.png)
