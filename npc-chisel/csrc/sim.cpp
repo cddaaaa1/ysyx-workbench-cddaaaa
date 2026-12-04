@@ -40,8 +40,8 @@ static void eval_and_dump() {
 bool sim_finished() { return contextp->gotFinish(); }
 
 void single_cycle() {
-  top->clock = 0; eval_and_dump();
   top->clock = 1; eval_and_dump();
+  top->clock = 0; eval_and_dump();
 }
 
 void sim_reset(int cycles) {

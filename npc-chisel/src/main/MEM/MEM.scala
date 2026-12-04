@@ -5,6 +5,7 @@ import chisel3.util.HasBlackBoxPath
 
 class MemIO extends Bundle {
   val clk       = Input(Clock())
+  val rst       = Input(Bool())
 
   val reqValid  = Input(Bool())
   val reqReady  = Output(Bool())

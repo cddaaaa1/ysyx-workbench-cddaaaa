@@ -92,14 +92,30 @@ class LSU extends Module {
     }
   }
 
-  io.mem.clk   := clock
-  io.mem.addr  := io.in.bits.alu_result
-  io.mem.wen   := io.in.fire && !reset.asBool && isStore
-  io.mem.wdata := wdata
-  io.mem.wmask := wmask
+  val s_req :: s_wait_resp :: Nil = Enum(2)
+  val state                       = RegInit(s_req)
+  state := MuxLookup(state, s_req)(Seq(
+    s_req       -> Mux(io.mem.reqValid && io.mem.reqReady, s_wait_resp, s_req),
+    s_wait_resp -> Mux(io.mem.respValid && io.mem.respReady, s_req, s_wait_resp)
+  ))
 
-  io.in.ready  := io.out.ready
-  io.out.valid := io.in.valid
+  io.mem.clk       := clock
+  io.mem.rst       := reset.asBool
+  io.mem.reqValid  := state === s_req && io.in.valid && (isLoad || isStore) && !reset.asBool
+  io.mem.respReady := state === s_wait_resp && io.out.ready && !reset.asBool
+  io.mem.addr      := io.in.bits.alu_result
+  io.mem.wen       := isStore
+  io.mem.wdata     := wdata
+  io.mem.wmask     := wmask
+
+  io.in.ready  := io.out.ready && Mux(isLoad || isStore,
+    state === s_wait_resp && io.mem.respValid,
+    state === s_req
+  )
+  io.out.valid := !reset.asBool && io.in.valid && Mux(isLoad || isStore,
+    state === s_wait_resp && io.mem.respValid,
+    state === s_req
+  )
 
   io.out.bits.ctrl_signals.wbu := io.in.bits.ctrl_signals.wbu
   io.out.bits.alu_result       := io.in.bits.alu_result
