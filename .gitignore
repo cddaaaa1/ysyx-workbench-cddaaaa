@@ -6,6 +6,7 @@
 !/nemu/*
 !/nexus-am/*
 !/doc/**
+!/my-test/**
 !/nanos-lite/*
 !/navy-apps/*
 !/npc/*
@@ -28,6 +29,3 @@
 # Generated build directories (keep source and configuration in Git).
 **/build/
 **/obj_dir/
-
-
-/my-test
