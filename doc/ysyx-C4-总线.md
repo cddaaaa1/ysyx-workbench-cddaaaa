@@ -169,18 +169,25 @@ io.out.valid := !reset.asBool && io.in.valid && Mux(isLoad || isStore,
 
 ### 时序
 
-**程序**： `make -C npc-chisel sim-wave ARCH=riscv32e-npc MAXCYCLE=64   IMG="$PWD/npc/program/prog_sb.bin"`
+**测试程序**
 
-```
-PC            Code         Inst
-0x80000000    0x01400593   addi a1, zero, 20  
-0x80000004    0x0ab00613   addi a2, zero, 171 
-0x80000008    0x00c580a3   sb a2, 1(a1)  
-0x8000000c    0x0005a683   lw a3, 0(a1) 
-...
+```sh
+make -C my-test/asm TEST=prog_sb run WAVE=1                       # 运行并生成波形
+rg -A 2 '<probe>:' my-test/asm/build/prog_sb.dump                 # 查 sb 和 lw 的 PC
+gtkwave my-test/asm/build/prog_sb.vcd my-test/gtkw/simplebus.gtkw # 打开 SimpleBus 信号布局
 ```
 
-`gtkwave npc-chisel/dump.vcd npc-chisel/simplebus.gtkw`
+```
+80000000 <_start>:
+80000000:	00000597          	auipc	a1,0x0
+80000004:	03058593          	addi	a1,a1,48 # 80000030 <sample>
+80000008:	0ab00613          	addi	a2,zero,171
+
+8000000c <probe>:
+8000000c:	00c580a3          	sb	a2,1(a1)
+80000010:	0005a683          	lw	a3,0(a1)
+80000014:	1234b2b7          	lui	t0,0x1234b
+```
 
 ![prog_sb 的 SimpleBus 取指与访存时序](../pic/C4-simplebus-prog-sb-时序.png)
 

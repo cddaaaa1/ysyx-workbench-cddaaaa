@@ -1,0 +1,86 @@
+[*]
+[*] GTKWave Analyzer v3.3.126 (w)1999-2026 BSI
+[*] Fri Dec  4 09:46:53 2026
+[*]
+[timestart] 209
+[size] 2402 937
+[pos] -1 -1
+*-2.330794 209 209 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] TOP.
+[treeopen] TOP.top.
+[treeopen] TOP.top.npc.
+[sst_width] 297
+[signals_width] 174
+[sst_expanded] 1
+[sst_vpaned_height] 274
+@28
+TOP.top.npc.ifu.clock
+@22
+TOP.top.npc.ifu.pcReg[31:0]
+@200
+-
+-ifu
+@28
+TOP.top.npc.ifu.reset
+TOP.top.npc.ifu.io_mem_reqValid
+TOP.top.npc.ifu.io_mem_reqReady
+@22
+TOP.top.npc.ifu.io_mem_addr[31:0]
+@28
+TOP.top.npc.ifu.io_mem_respValid
+TOP.top.npc.ifu.io_mem_respReady
+@22
+TOP.top.npc.ifu.io_mem_rdata[31:0]
+@28
+TOP.top.npc.ifu.io_out_valid
+TOP.top.npc.ifu.io_out_ready
+@200
+-
+-imem
+@28
+[color] 3
+TOP.top.imem.reqReady
+[color] 3
+TOP.top.imem.reqValid
+[color] 3
+TOP.top.imem.respReady
+[color] 3
+TOP.top.imem.respValid
+@22
+[color] 3
+TOP.top.imem.wait_counter[7:0]
+@200
+-
+-lsu
+@28
+[color] 2
+TOP.top.npc.lsu.io_mem_reqValid
+[color] 2
+TOP.top.npc.lsu.io_mem_reqReady
+@22
+[color] 2
+TOP.top.npc.lsu.io_mem_addr[31:0]
+@28
+[color] 2
+TOP.top.npc.lsu.io_mem_wen
+@22
+[color] 2
+TOP.top.npc.lsu.io_mem_wdata[31:0]
+@28
+[color] 2
+TOP.top.npc.lsu.io_mem_wmask[3:0]
+[color] 2
+TOP.top.npc.lsu.io_mem_respValid
+[color] 2
+TOP.top.npc.lsu.io_mem_respReady
+@22
+[color] 2
+TOP.top.npc.lsu.io_mem_rdata[31:0]
+@28
+[color] 2
+TOP.top.npc.lsu.io_in_ready
+@29
+[color] 2
+TOP.top.npc.lsu.io_out_valid
+[pattern_trace] 1
+[pattern_trace] 0

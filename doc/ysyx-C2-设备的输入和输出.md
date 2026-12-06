@@ -193,7 +193,7 @@ printf() 通过 va_list 获取可变参数，由 format() 解析格式字符串�
 
 - %3d 
 
-测试程序位于`my-test/tests/` 
+测试程序位于`my-test/c/tests/`
 
 ### NEMU 时钟 AM
 

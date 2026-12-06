@@ -16,6 +16,7 @@ endif
 
 TOPNAME := TOP
 IMG ?= $(abspath $(NPC_HOME)/../am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin)
+VCD ?= dump.vcd
 SIM_BIN := $(NPC_HOME)/build/sim/sim-$(TOPNAME)
 CSRC_DIR := $(NPC_HOME)/csrc
 
@@ -85,14 +86,13 @@ $(NPC_HOME)/build/sim/flags: FORCE
 
 sim-run: $(SIM_BIN)
 	@echo "ARCH=$(ARCH) TOP=$(TOPNAME) IMG=$(IMG)"
-	@$(SIM_BIN) $(NPC_ARGS) "$(IMG)"
+	@NPC_VCD="$(VCD)" $(SIM_BIN) $(NPC_ARGS) "$(IMG)"
 
 sim-wave:
 	@$(MAKE) -s sim-run WAVE=1
 
-VCD ?= dump.vcd
 wave:
-	gtkwave $(VCD) &
+	gtkwave "$(VCD)" &
 
 lint: verilog
 	$(VERILATOR) --lint-only --top-module $(TOPNAME) --l2-name top -F $(NPC_HOME)/build/rtl/filelist.f

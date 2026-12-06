@@ -2,6 +2,7 @@ TEST ?= prog_sb
 CROSS_COMPILE ?= riscv64-linux-gnu-
 MAXCYCLE ?= 128
 IMAGE := build/$(TEST)
+VCD ?= $(abspath $(IMAGE).vcd)
 
 .PHONY: image run wave
 .DELETE_ON_ERROR:
@@ -23,8 +24,9 @@ $(IMAGE).bin: $(IMAGE).elf
 $(IMAGE).dump: $(IMAGE).elf
 	$(CROSS_COMPILE)objdump -d -M no-aliases $< > $@
 
-run: NPC_TARGET = sim-run
-wave: NPC_TARGET = sim-wave
-run wave: image
-	$(MAKE) -C ../../npc-chisel $(NPC_TARGET) ARCH=riscv32e-npc BATCH=1 \
-		MAXCYCLE=$(MAXCYCLE) IMG="$(abspath $(IMAGE).bin)"
+run: image
+	@$(MAKE) -s -C "$(NPC_HOME)" sim-run ARCH=riscv32e-npc \
+		IMG="$(abspath $(IMAGE).bin)" MAXCYCLE=$(MAXCYCLE) VCD="$(VCD)"
+
+wave:
+	@$(MAKE) run WAVE=1

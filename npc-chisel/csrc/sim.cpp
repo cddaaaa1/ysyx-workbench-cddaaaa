@@ -4,6 +4,8 @@
 #include "verilated_vcd_c.h"
 #include "include/npc.h"
 #include "include/sim.h"
+#include <cstdio>
+#include <cstdlib>
 
 static VerilatedContext *contextp = NULL;
 static VerilatedVcdC *tfp = NULL;
@@ -59,7 +61,13 @@ void sim_init(int argc, char *argv[]) {
   tfp = new VerilatedVcdC;
   contextp->traceEverOn(true);
   top->trace(tfp, 0);
-  tfp->open("dump.vcd");
+  const char *vcd_path = std::getenv("NPC_VCD");
+  if (!vcd_path || !*vcd_path) vcd_path = "dump.vcd";
+  tfp->open(vcd_path);
+  if (!tfp->isOpen()) {
+    std::fprintf(stderr, "Cannot open VCD file: %s\n", vcd_path);
+    std::exit(EXIT_FAILURE);
+  }
 #endif
 }
 
