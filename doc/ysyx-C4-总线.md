@@ -222,6 +222,29 @@ bready  ---> -+   主机可以接收写响应
 
 ## 其他
 
-### 复位后的第一次 SimpleBus 握手为何在波形中不可见
+### 复位后的第一次取指 SimpleBus 握手为何在波形中不可见
 
 ![IFU 复位后首次取指握手不可见的波形](../pic/C4-复位后握手不可见.png)
+
+**分析原因**
+
+```c
+void single_cycle() {
+  top->clock = 1; eval_and_dump();
+  top->clock = 0; eval_and_dump();
+}
+
+void sim_reset(int cycles) {
+  top->reset = 1;
+  while (cycles-- > 0) single_cycle();
+  top->reset = 0;
+  npc_state = NPCState{};
+}
+```
+仿真将撤销复位和拉高时钟放在了同一次eval()中处理，reset=0 后的第一次状态判断在201ns的时钟上沿；此时IFU在s_req, 所以reqValid=1,IMEM 在s_idle, 所以reqReady=1。IFU 进入 s_wait_resp，IMEM 进入 s_access。等 eval() 返回，两个状态都已更新，两个请求信号也都已变回 0。
+
+**解决方案**
+
+在top->reset =0 后补一次eval_and_dump()
+
+![显示第一次握手](../pic/C4-显示第一次握手.png)
