@@ -4,10 +4,12 @@ import chisel3._
 
 class TOP extends Module {
   val npc  = Module(new NPC)
-  val imem = Module(new MEM)
-  val dmem = Module(new MEM)
+  val mem = Module(new MEM)
+  val arbiter = Module(new Arbiter)
 
-  imem.io <> npc.io.imem
-  dmem.io <> npc.io.dmem
+  npc.io.imem    :<>= arbiter.io.ifu
+  npc.io.dmem    :<>= arbiter.io.lsu
+  arbiter.io.mem :<>= mem.io
+  mem.clk := clock
+  mem.rst := reset.asBool
 }
-  

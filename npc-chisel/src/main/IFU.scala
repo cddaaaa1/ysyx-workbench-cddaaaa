@@ -34,8 +34,6 @@ class IFU extends Module {
   val fetchEnabled = RegInit(false.B)
   fetchEnabled     := true.B
   
-  io.imem.clk     := clock
-  io.imem.rst     := reset.asBool
   io.imem.araddr  := pcReg
   io.imem.arvalid := state === s_req && fetchEnabled && !reset.asBool
   io.imem.rready  := state === s_wait_resp && !reset.asBool

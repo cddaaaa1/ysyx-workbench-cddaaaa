@@ -11,12 +11,38 @@ TOP.top.reset
 TOP.top.npc.ifu.pcReg[31:0]
 TOP.top.npc.ifu.instReg[31:0]
 @800200
+-Memory access - in flight
+@22
+[color] 3
++{IFU state} TOP.top.npc.ifu.state[1:0]
+[color] 3
++{IMEM read_state} TOP.top.imem.read_state[1:0]
+@28
+[color] 4
++{LSU read_state} TOP.top.npc.lsu.read_state
+@22
+[color] 4
++{DMEM read_state} TOP.top.dmem.read_state[1:0]
+@28
+[color] 2
++{LSU awSent} TOP.top.npc.lsu.awSent
+[color] 2
++{LSU wSent} TOP.top.npc.lsu.wSent
+[color] 2
++{DMEM have_aw} TOP.top.dmem.have_aw
+[color] 2
++{DMEM have_w} TOP.top.dmem.have_w
+@1000200
+-Memory access - in flight
+@800200
 -DMEM - AW / write address
 @28
 [color] 2
 TOP.top.dmem.awvalid
 [color] 2
 TOP.top.dmem.awready
+[color] 2
+TOP.top.dmem.aw_fire
 @22
 [color] 2
 TOP.top.dmem.awaddr[31:0]
@@ -29,6 +55,8 @@ TOP.top.dmem.awaddr[31:0]
 TOP.top.dmem.wvalid
 [color] 2
 TOP.top.dmem.wready
+[color] 2
+TOP.top.dmem.w_fire
 @22
 [color] 2
 TOP.top.dmem.wdata[31:0]

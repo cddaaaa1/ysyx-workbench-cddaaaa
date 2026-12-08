@@ -44,6 +44,10 @@
 
 #### 运行MicroBench-train
 
+```sh
+make -C am-kernels/benchmarks/microbench ARCH=riscv32e-npc mainargs=train DIFFTEST=0 ITRACE=0 run
+```
+
 ```
 MicroBench PASS
 Scored time: 301272.401 ms
@@ -55,6 +59,17 @@ Simulation: 195115438 cycles, 195115438 instructions, IPC = 1.0000, last pc = 0x
 NPC的RTC读取最终调用的是 C++ 的 gettimeofday()，所以这里的scored time 和 total time 体现的是电脑运行仿真所消耗的时间， 而不是硬件所用的时间。待改为使用mcycle 指令周期数来计算时间
 
 #### 综合
+
+从工作台根目录生成 RTL，再用 ECC 综合 `NPC` 并运行静态时序分析。
+
+```sh
+make -C npc-chisel verilog
+cd ~/Projects/ecc
+ecc run --project npc --run-id chisel-recheck
+cat npc/runs/chisel-recheck/Synthesis_yosys/report/post_synthesis/qor_summary.rpt
+```
+
+单周期版本的原始报告保存在 `npc/runs/chisel/`，其中 `clock` 的 `FREQ` 为 281 MHz。用当前 AXI4-Lite 版本重跑时，应读取新报告中的频率和新仿真的周期数。
 
 **DPI-C 无法被综合**
 最初，MEM 实例化在 IFU 和 LSU 内部，通过 DPI-C 访问仿真存储器。DPI-C 调用无法综合。ebreak 和 sim_retire 仅接收 NPC 的状态信息，可以通过 SYNTHESIS 宏屏蔽相关仿真代码。MEM 的 rdata 则向 NPC 提供指令和数据，直接清空 MEM 会使 NPC 内部依赖 rdata 的信号失去驱动。
@@ -73,6 +88,7 @@ class TOP extends Module {
 ```
 
 **综合结果**
+
 - 主频: 281MHz
 - microbench需要运行 195115438 / 281M = 0.69s 
 
@@ -221,6 +237,7 @@ bready  ---> -+   主机可以接收写响应
 ```
 
 ### AXI 特点
+
 1. 读写分离，可以在一个周期同时传输读和写
 2. 写地址和写数据分离
 3. 每个通道有完整的握手信号. 这样, 总线可以在向master传输上一个请求的回复之前, 就向slave传输发送下一个请求, 从而实现请求的并发传输和处理
@@ -229,9 +246,21 @@ bready  ---> -+   主机可以接收写响应
 1. 当前NPC不会同时进行多个访存; IFU 会等下游的访存响应完成才更新PC取下一条指令
 2. 写地址和写数据会同时就绪
 
+### AXI握手信号约束
+
+**死锁**: master和slave互相都在等待对方先将握手信号置1，结果无限等待
+
+**活锁**: master和slave都在试探性地握手
+
+以下两条规则出自 Arm《AMBA AXI and ACE Protocol Specification》（IHI 0022H.c）。
+
+1. **防止死锁**　The VALID signal of the AXI interface sending information must not be dependent on the READY signal of the AXI interface receiving that information. [A3.3.1，PDF 第 44 页](https://documentation-service.arm.com/static/602a9df190ee6824a1e02b98#page=44)
+2. **防止活锁**　When VALID is asserted, it must remain asserted until the handshake occurs, at a rising clock edge when VALID and READY are both asserted. [A3.2.1，PDF 第 41 页，图 A3-2](https://documentation-service.arm.com/static/602a9df190ee6824a1e02b98#page=41)
+
 ### IFU 升级成 AXI4Lite 
 
 #### 信号名替换
+
 取指请求（AR 通道）
 reqValid  → arvalid
 reqReady  → arready
@@ -248,6 +277,7 @@ error     → rresp
 AXI 明确要求，主设备接口的输入与输出之间不能有组合路径。SimpleBus 设计中有rdata -> 译码 -> LSU.ready -> LSU.in.ready -> IFU.out.ready -> IFU.respReady 的组合路径。如果从设备恰好也有respReady -> rdata 的组合路径，两个模块接起来之后会形成组合环路。虽然MEM中没有这样的路径，但根据约定还是改掉这部分。 
 
 **修改方案**
+
 IFU的respReady需要和io.out.ready无关。对于AXI，rready需要和io.out.ready无关。 
 
 ```mermaid
@@ -270,12 +300,14 @@ Arm 规范要求，复位期间 `ARVALID` 必须保持为 0。解除复位后，
 简单点说，arvalid 应该再reset 解除后第一个时钟T1上沿后拉高。T1上升沿， MEM采样到arvalid=0,不进行握手。T2及第二个上升沿采样到arvalid=0，才首次握手。
 
 **修改前**
+
 ```scala
 // arvalid 在第一个上沿前拉高
 io.imem.arvalid := state === s_req  && !reset.asBool 
 ```
 
 **修改后**
+
 ```scala 
 val fetchEnabled = RegInit(false.B)
 fetchEnabled := true.B  // 在复位解除后第一个时钟上沿拉高
@@ -391,15 +423,86 @@ io.dmem.wvalid  := writeReq && !wSent && reqEnabled
 ### 测试AXI4-Lite 
 
 **回归测试**
+
 `make -C am-kernels/tests/cpu-tests/ ARCH=riscv32e-npc run` 
 `make -C riscv-tests ARCH=riscv32e-npc TEST_ISA=i run`
 `make -C riscv-arch-test ARCH=riscv32e-npc TEST_ISA=E run`
 `make -C am-kernels/benchmarks/microbench ARCH=riscv32e-npc mainargs=test run` NPC 独立仿真通过，difftest失败，因为NEMU依旧不支持UART地址
 
 **握手波形测试**
+
 ```sh 
 make -C my-test/asm TEST=prog_sb run WAVE=1
 gtkwave my-test/asm/build/prog_sb.vcd my-test/gtkw/axi4lite.gtkw
+```
+
+### AXI4-Lite 仲裁器
+
+**当前 NPC 是否需要 AXI4-Lite 仲裁？**
+1. IFU 和LSU都会发送请求，但级间的valid-ready握手会阻止他们并行请求。
+2. TOP 当前实例了两个MEM(instruction memeory 和 data memory), 当前是两个master 对各自的slave 的情况
+
+**什么时候需要仲裁器？**
+1. 流水线允许取指和数据访存重叠，IFU 和 LSU 可以在同一拍发出读请求。这个改动后续B阶段再开展
+2. 当前可以做的改动是将两个MEM改成一个MEM。当 IFU 和 LSU 共用一个 MEM 的 AXI4-Lite 接口时，两路读请求会竞争同一个 AR 通道，由仲裁器决定哪一路先握手。
+
+```
++-----+      +---------+
+| IFU | ---> |         |
++-----+      |         |      +------+
+             | Arbiter | ---> | SRAM |
++-----+      |         |      +------+
+| LSU | ---> |         |
++-----+      +---------+
+```
+ 
+**调度**
+```scala 
+val grant = MuxCase(s_idle, Seq(
+    (io.lsu.awvalid || io.lsu.wvalid) -> s_lsu_write,
+    io.lsu.arvalid                    -> s_lsu_read,
+    io.ifu.arvalid                    -> s_ifu_read
+  ))
+```
+
+**堵塞**
+
+仲裁器通过 io.ifu.setSlaveDefaults() 将 io.ifu.arready 默认置为 0。若 IFU 未获授权，arready 保持为 0。
+此时，即使 IFU 已拉高 arvalid，本拍也不会发生读地址握手。IFU 会保持 arvalid 和 araddr，直到获准访问且 MEM 拉高 arready，
+才在时钟上升沿完成握手。但当前不会出现堵塞的情况因为没有同时发生的取指和访存。
+
+**转发**
+
+```scala 
+  val route = Mux(state === s_idle, grant, state)
+
+  switch(route) {
+    is(s_ifu_read) {
+      connectAXI(io.ifu)
+    }
+    is(s_lsu_read, s_lsu_write) {
+      connectAXI(io.lsu)
+    }
+  }
+
+  def connectAXI(master: AXI4Lite): Unit = {
+    master :<>= io.mem
+  }
+```
+
+
+### AXI4-Lite UART 
+
+#### xbar 
+
+```
++-----+      +---------+      +------+      +-----+
+| IFU | ---> |         |      |      | ---> | UART|  [0x1000_0000, 0x1000_0fff)
++-----+      |         |      |      |      +-----+
+             | Arbiter | ---> | Xbar |
++-----+      |         |      |      |      +-----+
+| LSU | ---> |         |      |      | ---> | SRAM|  [0x8000_0000, 0x80ff_ffff)
++-----+      +---------+      +------+      +-----+
 ```
 
 ## 其他
@@ -436,6 +539,46 @@ void sim_reset(int cycles) {
 #### 第二次解决
 
 首次取指的握手时序见 [arvalid 复位时序](#arvalid-复位时序)。
+
+### Arbiter 中组合路径修改
+
+**修改前**
+
+已ifu AR 通道握手为例。 如果要保持之前的时序，arbiter 需要在arvalid拉高的同一拍就完成接线，这回导致以下的组合路径
+
+ifu.arready = mem.arready && 本拍选中了 IFU
+
+```scala 
+val route = Mux(state === s_idle, grant, state)
+
+  switch(route) {
+    is(s_ifu_read) {
+      connectAXI(io.ifu)
+    }
+    is(s_lsu_read, s_lsu_write) {
+      connectAXI(io.lsu)
+    }
+  }
+```
+
+**修改后**
+
+多等一拍来决定接线。
+
+```scala 
+  switch(state) {
+    is(s_ifu_read) {
+      connectAXI(io.ifu)
+    }
+    is(s_lsu_read, s_lsu_write) {
+      connectAXI(io.lsu)
+    }
+  }
+```
+
+### <> 和 :<>= 连接
+
+### LSU 未握手的写数据依赖上游保持
 
 ### 串口忽略WSTRB 
 

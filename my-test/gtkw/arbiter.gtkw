@@ -1,0 +1,80 @@
+[*] AXI4-Lite arbiter / prog_sb
+[timestart] 243
+[size] 1440 900
+*-3.700000 -1 259 267 283 291 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[signals_width] 300
+[sst_expanded] 0
+@28
+TOP.top.clock
+TOP.top.reset
+@800200
+-Arbitration
+@200
+-0 idle   1 IFU read   2 LSU read   3 LSU write
+@22
++{state} TOP.top.arbiter.state[1:0]
+@28
+[color] 3
++{IFU ARVALID} TOP.top.arbiter.io_ifu_arvalid
+[color] 3
++{IFU ARREADY} TOP.top.arbiter.io_ifu_arready
+[color] 4
++{MEM ARREADY} TOP.top.arbiter.io_mem_arready
+@1000200
+-Arbitration
+@200
+-Handshake bits = VALID READY
+@800200
+-Read address (AR)
+@28
+[color] 3
+#{IFU AR} TOP.top.arbiter.io_ifu_arvalid TOP.top.arbiter.io_ifu_arready
+[color] 2
+#{LSU AR} TOP.top.arbiter.io_lsu_arvalid TOP.top.arbiter.io_lsu_arready
+[color] 4
+#{MEM AR} TOP.top.arbiter.io_mem_arvalid TOP.top.arbiter.io_mem_arready
+@1000200
+-Read address (AR)
+@800200
+-Read response (R)
+@28
+[color] 3
+#{IFU R} TOP.top.arbiter.io_ifu_rvalid TOP.top.arbiter.io_ifu_rready
+[color] 2
+#{LSU R} TOP.top.arbiter.io_lsu_rvalid TOP.top.arbiter.io_lsu_rready
+[color] 4
+#{MEM R} TOP.top.arbiter.io_mem_rvalid TOP.top.arbiter.io_mem_rready
+@1000200
+-Read response (R)
+@800200
+-LSU write (AW, W, B)
+@28
+[color] 2
+#{LSU AW} TOP.top.arbiter.io_lsu_awvalid TOP.top.arbiter.io_lsu_awready
+[color] 4
+#{MEM AW} TOP.top.arbiter.io_mem_awvalid TOP.top.arbiter.io_mem_awready
+[color] 2
+#{LSU W} TOP.top.arbiter.io_lsu_wvalid TOP.top.arbiter.io_lsu_wready
+[color] 4
+#{MEM W} TOP.top.arbiter.io_mem_wvalid TOP.top.arbiter.io_mem_wready
+[color] 2
+#{LSU B} TOP.top.arbiter.io_lsu_bvalid TOP.top.arbiter.io_lsu_bready
+[color] 4
+#{MEM B} TOP.top.arbiter.io_mem_bvalid TOP.top.arbiter.io_mem_bready
+@1000200
+-LSU write (AW, W, B)
+@c00200
+-Address forwarding
+@22
+[color] 3
++{IFU ARADDR} TOP.top.arbiter.io_ifu_araddr[31:0]
+[color] 2
++{LSU ARADDR} TOP.top.arbiter.io_lsu_araddr[31:0]
+[color] 4
++{MEM ARADDR} TOP.top.arbiter.io_mem_araddr[31:0]
+[color] 2
++{LSU AWADDR} TOP.top.arbiter.io_lsu_awaddr[31:0]
+[color] 4
++{MEM AWADDR} TOP.top.arbiter.io_mem_awaddr[31:0]
+@1401200
+-Address forwarding

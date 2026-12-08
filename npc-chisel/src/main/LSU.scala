@@ -107,8 +107,6 @@ class LSU extends Module {
   val reqEnabled  = RegInit(false.B)
   reqEnabled     := true.B 
 
-  io.dmem.clk     := clock
-  io.dmem.rst     := reset.asBool
   io.dmem.araddr  := io.in.bits.alu_result
   io.dmem.arvalid := read_state === s_req && io.in.valid && isLoad && !reset.asBool && reqEnabled
   io.dmem.rready  := read_state === s_wait_resp && io.out.ready && !reset.asBool
