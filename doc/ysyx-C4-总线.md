@@ -97,9 +97,9 @@ class TOP extends Module {
 ```mermaid
 stateDiagram-v2
     [*] --> s_req
-    s_req --> s_req: reqFire
+    s_req --> s_req: reqFire = 0 
     s_req --> s_wait_resp: reqFire
-    s_wait_resp --> s_wait_resp: respFire
+    s_wait_resp --> s_wait_resp: respFire = 0 
     s_wait_resp --> s_req: respFire，更新 PC
 ```
 
@@ -199,7 +199,7 @@ gtkwave my-test/asm/build/prog_sb.vcd my-test/gtkw/simplebus.gtkw # 打开 Simpl
 ```
 araddr  ---> -+   读地址
 arvalid --->  AR  主机提供的读地址有效
-<--- arready -+   从机可以接收读地址
+<--- arready -+   从机可以接收读地址，
 
 <--- rdata   -+   返回的读数据
 <--- rresp    |   读响应状态，表示读操作是否成功
@@ -220,11 +220,195 @@ wvalid  --->  W   主机提供的写数据和字节使能有效
 bready  ---> -+   主机可以接收写响应
 ```
 
+### AXI 特点
+1. 读写分离，可以在一个周期同时传输读和写
+2. 写地址和写数据分离
+3. 每个通道有完整的握手信号. 这样, 总线可以在向master传输上一个请求的回复之前, 就向slave传输发送下一个请求, 从而实现请求的并发传输和处理
+
+**ps:当前多周期NPC无法利用好上述优势**
+1. 当前NPC不会同时进行多个访存; IFU 会等下游的访存响应完成才更新PC取下一条指令
+2. 写地址和写数据会同时就绪
+
+### IFU 升级成 AXI4Lite 
+
+#### 信号名替换
+取指请求（AR 通道）
+reqValid  → arvalid
+reqReady  → arready
+addr      → araddr
+
+取指响应（R 通道）
+respValid → rvalid
+respReady → rready
+rdata     → rdata
+error     → rresp 
+
+#### 去掉组合路径
+
+AXI 明确要求，主设备接口的输入与输出之间不能有组合路径。SimpleBus 设计中有rdata -> 译码 -> LSU.ready -> LSU.in.ready -> IFU.out.ready -> IFU.respReady 的组合路径。如果从设备恰好也有respReady -> rdata 的组合路径，两个模块接起来之后会形成组合环路。虽然MEM中没有这样的路径，但根据约定还是改掉这部分。 
+
+**修改方案**
+IFU的respReady需要和io.out.ready无关。对于AXI，rready需要和io.out.ready无关。 
+
+```mermaid
+stateDiagram-v2
+    state "s_req<br/>拉高 arvalid，araddr = pcReg" as s_req
+    state "s_wait_resp<br/>拉高 rready" as s_wait_resp
+    state "s_hold_inst<br/>拉高 io.out.valid，保持指令和 PC" as s_hold_inst
+
+    [*] --> s_req
+    s_req --> s_wait_resp: arvalid && arready
+    s_wait_resp --> s_hold_inst: rvalid && rready，锁存 rdata 到 instReg
+    s_hold_inst --> s_req: io.out.fire，更新 PC
+```
+
+
+#### arvalid 复位时序
+
+Arm 规范要求，复位期间 `ARVALID` 必须保持为 0。解除复位后，主设备最早可以在第一个采样到 `ARESETn=1`（对应 NPC 的 `reset=0`）的 `ACLK` 上升沿之后拉高 `ARVALID`。见 [《AMBA AXI and ACE Protocol Specification》IHI 0022H.c，A3.1.2 节，图 A3-1（第 40 页）](https://documentation-service.arm.com/static/602a9df190ee6824a1e02b98#page=40)。
+
+简单点说，arvalid 应该再reset 解除后第一个时钟T1上沿后拉高。T1上升沿， MEM采样到arvalid=0,不进行握手。T2及第二个上升沿采样到arvalid=0，才首次握手。
+
+**修改前**
+```scala
+// arvalid 在第一个上沿前拉高
+io.imem.arvalid := state === s_req  && !reset.asBool 
+```
+
+**修改后**
+```scala 
+val fetchEnabled = RegInit(false.B)
+fetchEnabled := true.B  // 在复位解除后第一个时钟上沿拉高
+
+//同样在在复位解除后第一个时钟上沿拉高
+io.imem.arvalid := state === s_req && fetchEnabled && !reset.asBool
+```
+
+### MEM 升级为AXI4Lite
+
+**区分read_state和write_state**
+
+1. 省略读写标签：如果公用，需要用标签来区分现在的访存类型
+2. 结构清晰
+3. 并发时，两侧可以停在不同的阶段
+
+
+**读通道**
+
+和simpleBus 一致
+
+```mermaid
+stateDiagram-v2
+    [*] --> s_idle
+    s_idle --> s_access: arvalid && arready，锁存请求
+    s_access --> s_access: wait_counter > 0，计数减 1
+    s_access --> s_resp: wait_counter == 0，执行一次读
+    s_resp --> s_resp: rready=0，保持 rvalid 和 rdata
+    s_resp --> s_idle: rready && rvalid 
+```
+
+**写通道**
+
+- AW 握手表示MEM收到了写地址
+- W 握手表示MEM收到了写数据和字节掩码
+- AW 和 W 握手后， B 通道握手来通知LSU 写的结果
+
+```mermaid
+stateDiagram-v2
+    direction TB
+    state "s_idle<br/>分别接收 AW 和 W，和锁存数据或地址" as s_idle
+    state "s_access<br/>等待写入" as s_access
+    state "s_resp<br/>bvalid = 1，bresp = OKAY" as s_resp
+
+    [*] --> s_idle: 复位
+    s_idle --> s_idle: 尚未收齐
+    s_idle --> s_access: 地址和数据已收齐
+    s_access --> s_access: 计数大于零，减一
+    s_access --> s_resp: 计数为零，写一次
+    s_resp --> s_resp: 等待 bready
+    s_resp --> s_idle: B 握手
+```
+
+「地址和数据已收齐」对应 RTL 条件
+
+```systemverilog
+(have_aw || aw_fire) && (have_w  || w_fire)
+```
+
+`have_aw` 和 `have_w` 标志是否已完成 AW 和 W 握手并已锁存数据和地址
+
+### LSU 升级为AXI4Lite
+
+LSU 每次处理一条指令。load 启动读状态机，store 启动写状态机。非访存指令直接交给 WBU，两侧都保持在 `s_req`。
+
+#### 读通道（read_state）
+
+```mermaid
+stateDiagram-v2
+    state "s_req<br/>有 load 时拉高 arvalid" as s_req
+    state "s_wait_resp<br/>rready = io.out.ready" as s_wait_resp
+
+    [*] --> s_req: 复位
+    s_req --> s_req: AR
+    s_req --> s_wait_resp: AR 握手
+    s_wait_resp --> s_wait_resp: R 未握手
+    s_wait_resp --> s_req: R 握手
+```
+
+R 握手当拍，WBU 接收按 load 类型选取并扩展后的读数，LSU 同时放行上游指令。
+
+#### 写通道（write_state）
+
+```mermaid
+stateDiagram-v2
+    state "s_req<br/>有 store 时分别发送 AW、W" as s_req
+    state "s_wait_resp<br/>bready = io.out.ready" as s_wait_resp
+
+    [*] --> s_req: 复位
+    s_req --> s_req: AW、W 尚未全部握手
+    s_req --> s_wait_resp: writeReqDone
+    s_wait_resp --> s_wait_resp: B 未握手
+    s_wait_resp --> s_req: B 握手
+```
+
+```scala
+val writeReqDone = (awSent || awFire) && (wSent || wFire)
+```
+
+#### arvalid/awvalid/wvalid 复位时序
+
+AXI4-Lite 对 ARVALID、AWVALID、WVALID 的要求相同： 第一个采样到 reset=0 的上升沿记为 T1，T1采样时三者都为0，T1沿后有请求的通道才可以拉高valid。参考IFU的复位时序修改，添加reqEnabled： 
+
+```scala 
+val reqEnabled = RegInit(false.B)
+reqEnabled    := true.B
+
+io.dmem.arvalid := read_state === s_req && io.in.valid && isLoad && !reset.asBool && reqEnabled
+io.dmem.awvalid := writeReq && !awSent && reqEnabled
+io.dmem.wvalid  := writeReq && !wSent && reqEnabled
+```
+
+### 测试AXI4-Lite 
+
+**回归测试**
+`make -C am-kernels/tests/cpu-tests/ ARCH=riscv32e-npc run` 
+`make -C riscv-tests ARCH=riscv32e-npc TEST_ISA=i run`
+`make -C riscv-arch-test ARCH=riscv32e-npc TEST_ISA=E run`
+`make -C am-kernels/benchmarks/microbench ARCH=riscv32e-npc mainargs=test run` NPC 独立仿真通过，difftest失败，因为NEMU依旧不支持UART地址
+
+**握手波形测试**
+```sh 
+make -C my-test/asm TEST=prog_sb run WAVE=1
+gtkwave my-test/asm/build/prog_sb.vcd my-test/gtkw/axi4lite.gtkw
+```
+
 ## 其他
 
 ### 复位后的第一次取指 SimpleBus 握手为何在波形中不可见
 
 ![IFU 复位后首次取指握手不可见的波形](../pic/C4-复位后握手不可见.png)
+
+#### 第一次解决
 
 **分析原因**
 
@@ -248,3 +432,11 @@ void sim_reset(int cycles) {
 在top->reset =0 后补一次eval_and_dump()
 
 ![显示第一次握手](../pic/C4-显示第一次握手.png)
+
+#### 第二次解决
+
+首次取指的握手时序见 [arvalid 复位时序](#arvalid-复位时序)。
+
+### 串口忽略WSTRB 
+
+### 访问未映射地址， RRESP/BRESP未返回错误响应

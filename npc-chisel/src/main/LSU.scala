@@ -20,7 +20,7 @@ class LSU extends Module {
   val io = IO(new Bundle {
     val in  = Flipped(Decoupled(new ExuOut))
     val out = Decoupled(new LsuOut)
-    val mem = Flipped(new MemIO)
+    val dmem = Flipped(new AXI4Lite)
   })
 
   val byteOffset = io.in.bits.alu_result(1, 0)
@@ -39,14 +39,14 @@ class LSU extends Module {
   val isStore    = WireDefault(false.B)
   val signExtend = WireDefault(false.B)
 
-  val readByte     = (io.mem.rdata >> byteShift)(7, 0)
-  val readHalf     = (io.mem.rdata >> halfShift)(15, 0)
+  val readByte     = (io.dmem.rdata >> byteShift)(7, 0)
+  val readHalf     = (io.dmem.rdata >> halfShift)(15, 0)
   val extendedByte = Cat(Fill(24, signExtend && readByte(7)), readByte)
   val extendedHalf = Cat(Fill(16, signExtend && readHalf(15)), readHalf)
   val rdata        = MuxLookup(size, extendedByte)(Seq(
     byteSize -> extendedByte,
     halfSize -> extendedHalf,
-    wordSize -> io.mem.rdata
+    wordSize -> io.dmem.rdata
   ))
 
   switch(io.in.bits.ctrl_signals.lsu.lsu_op) {
@@ -91,31 +91,57 @@ class LSU extends Module {
       isLoad := true.B
     }
   }
-
+  
   val s_req :: s_wait_resp :: Nil = Enum(2)
-  val state                       = RegInit(s_req)
-  state := MuxLookup(state, s_req)(Seq(
-    s_req       -> Mux(io.mem.reqValid && io.mem.reqReady, s_wait_resp, s_req),
-    s_wait_resp -> Mux(io.mem.respValid && io.mem.respReady, s_req, s_wait_resp)
+  val read_state  = RegInit(s_req)
+  val write_state = RegInit(s_req)
+
+  val arFire = io.dmem.arvalid && io.dmem.arready
+  val rFire  = io.dmem.rvalid && io.dmem.rready
+
+  read_state := MuxLookup(read_state, s_req)(Seq(
+    s_req       -> Mux(arFire, s_wait_resp, s_req),
+    s_wait_resp -> Mux(rFire , s_req, s_wait_resp)
   ))
 
-  io.mem.clk       := clock
-  io.mem.rst       := reset.asBool
-  io.mem.reqValid  := state === s_req && io.in.valid && (isLoad || isStore) && !reset.asBool
-  io.mem.respReady := state === s_wait_resp && io.out.ready && !reset.asBool
-  io.mem.addr      := io.in.bits.alu_result
-  io.mem.wen       := isStore
-  io.mem.wdata     := wdata
-  io.mem.wmask     := wmask
+  val reqEnabled  = RegInit(false.B)
+  reqEnabled     := true.B 
 
-  io.in.ready  := io.out.ready && Mux(isLoad || isStore,
-    state === s_wait_resp && io.mem.respValid,
-    state === s_req
-  )
-  io.out.valid := !reset.asBool && io.in.valid && Mux(isLoad || isStore,
-    state === s_wait_resp && io.mem.respValid,
-    state === s_req
-  )
+  io.dmem.clk     := clock
+  io.dmem.rst     := reset.asBool
+  io.dmem.araddr  := io.in.bits.alu_result
+  io.dmem.arvalid := read_state === s_req && io.in.valid && isLoad && !reset.asBool && reqEnabled
+  io.dmem.rready  := read_state === s_wait_resp && io.out.ready && !reset.asBool
+  
+  val awSent = RegInit(false.B)
+  val wSent  = RegInit(false.B)
+  val awFire = io.dmem.awvalid && io.dmem.awready
+  val wFire  = io.dmem.wvalid && io.dmem.wready
+  val bFire  = io.dmem.bvalid && io.dmem.bready
+  val writeReqDone = (awSent || awFire) && (wSent || wFire)
+
+  write_state := MuxLookup(write_state, s_req)(Seq(
+    s_req       -> Mux(writeReqDone, s_wait_resp, s_req),
+    s_wait_resp -> Mux(bFire, s_req, s_wait_resp)
+  ))
+
+  awSent := Mux(bFire, false.B, awSent || awFire)
+  wSent  := Mux(bFire, false.B, wSent  || wFire)
+
+  val writeReq = write_state === s_req && io.in.valid && isStore && !reset.asBool
+  io.dmem.awaddr  := io.in.bits.alu_result
+  io.dmem.awvalid := writeReq && !awSent && reqEnabled
+  io.dmem.wdata   := wdata
+  io.dmem.wstrb   := wmask
+  io.dmem.wvalid  := writeReq && !wSent && reqEnabled
+  io.dmem.bready  := write_state === s_wait_resp && io.out.ready && !reset.asBool
+
+  val resultValid = MuxCase(read_state === s_req && write_state === s_req, Seq(
+    isLoad  -> (read_state === s_wait_resp && io.dmem.rvalid),
+    isStore -> (write_state === s_wait_resp && io.dmem.bvalid)
+  ))
+  io.in.ready  := !reset.asBool && io.out.ready && resultValid
+  io.out.valid := !reset.asBool && io.in.valid && resultValid
 
   io.out.bits.ctrl_signals.wbu := io.in.bits.ctrl_signals.wbu
   io.out.bits.alu_result       := io.in.bits.alu_result

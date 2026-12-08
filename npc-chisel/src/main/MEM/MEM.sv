@@ -1,69 +1,137 @@
 module MEM (
   input  wire        clk,
   input  wire        rst,
-  input  wire        reqValid,
-  output wire        reqReady,
-  input  wire [31:0] addr,
-  input  wire        wen,
-  input  wire [31:0] wdata,
-  input  wire [3:0]  wmask,
-  output wire        respValid,
-  input  wire        respReady,
+
+  // AR
+  input  wire [31:0] araddr,
+  input  wire        arvalid,
+  output wire        arready,
+
+  // R
   output reg  [31:0] rdata,
-  output wire        error
+  output wire [1:0]  rresp,
+  output wire        rvalid,
+  input  wire        rready,
+
+  // AW
+  input  wire [31:0] awaddr,
+  input  wire        awvalid,
+  output wire        awready,
+
+  // W
+  input  wire [31:0] wdata,
+  input  wire [3:0]  wstrb,
+  input  wire        wvalid,
+  output wire        wready,
+
+  // B
+  output wire [1:0]  bresp,
+  output wire        bvalid,
+  input  wire        bready
 );
 `ifndef SYNTHESIS
   import "DPI-C" function int unsigned pmem_read(input int unsigned raddr);
   import "DPI-C" function void pmem_write(input int unsigned waddr, input int unsigned wdata, input byte wmask);
   
   parameter logic [1:0] s_idle = 2'b00, s_access = 2'b01, s_resp = 2'b10;
-  parameter logic [7:0] EXTRA_WAIT = 8'd2;
+  parameter logic [7:0] DELAY = 8'd2;
 
-  reg [1:0]  state, next_state;
-  reg [31:0] addr_q, wdata_q;
-  reg [3:0]  wmask_q;
-  reg        wen_q;
-
-  reg [7:0]  wait_counter;
+  //read
+  reg [1:0]  read_state, next_read_state;
+  reg [31:0] araddr_q;
+  reg [7:0]  read_wait_counter;
 
   always @(posedge clk) begin
-    if (rst) state <= s_idle;
-    else     state <= next_state;
+    if (rst) read_state <= s_idle;
+    else     read_state <= next_read_state;
   end
 
   always @ (*) begin
-    next_state = state;
-    case (state)
-      s_idle:   if (reqValid && reqReady) next_state = s_access;
-      s_access: if (wait_counter == 0) next_state = s_resp;
-      s_resp:   if (respReady) next_state = s_idle;
-      default:  next_state = s_idle;
+    next_read_state = read_state;
+    case (read_state)
+      s_idle:   if (arvalid && arready)     next_read_state = s_access;
+      s_access: if (read_wait_counter == 0) next_read_state = s_resp;
+      s_resp:   if (rready && rvalid)       next_read_state = s_idle;
+      default:  next_read_state = s_idle;
     endcase
   end
 
-  assign reqReady  = (state == s_idle) && !rst;
-  assign respValid = (state == s_resp) && !rst;
-  assign error     = 1'b0;
+  assign arready = (read_state == s_idle) && !rst;
+  assign rvalid  = (read_state == s_resp) && !rst;
+  assign rresp   = 2'b00;
 
   always @(posedge clk) begin
     if (rst) begin
-      wait_counter <= '0;
+      read_wait_counter <= '0;
       rdata <= '0;
-    end else if (state == s_idle && next_state == s_access) begin
-      addr_q  <= addr;
-      wen_q   <= wen;
-      wdata_q <= wdata;
-      wmask_q <= wmask;
-      wait_counter <= EXTRA_WAIT;
-    end else if (state == s_access) begin
-      if (wait_counter > 0) begin
-        wait_counter <= wait_counter - 1;
-      end else if (wen_q) begin
-        pmem_write(addr_q, wdata_q, {4'b0, wmask_q});
-        rdata <= '0;
+    end else if (read_state == s_idle && next_read_state == s_access) begin
+      araddr_q <= araddr;
+      read_wait_counter <= DELAY;
+    end else if (read_state == s_access) begin
+      if (read_wait_counter > 0) begin
+        read_wait_counter <= read_wait_counter - 1;
       end else begin
-        rdata <= pmem_read(addr_q);
+        rdata <= pmem_read(araddr_q);
       end
+    end
+  end
+
+  //write 
+  reg [1:0]  write_state, next_write_state; 
+  reg [31:0] awaddr_q, wdata_q; 
+  reg [3:0]  wstrb_q; 
+  reg [7:0]  write_wait_counter;
+  reg        have_aw, have_w; 
+
+  wire aw_fire = awvalid && awready;
+  wire w_fire  = wvalid  && wready;
+  
+  always @(posedge clk) begin
+    if (rst) write_state <= s_idle;
+    else     write_state <= next_write_state;
+  end
+
+  always @ (*) begin
+    next_write_state = write_state;
+    case (write_state)
+      s_idle:   if ((have_aw || aw_fire) && (have_w || w_fire)) next_write_state = s_access;
+      s_access: if (write_wait_counter == 0)                    next_write_state = s_resp;
+      s_resp:   if (bvalid && bready)                           next_write_state = s_idle;
+      default:  next_write_state = s_idle;
+    endcase
+  end
+
+  assign awready = (write_state == s_idle) && !have_aw && !rst;
+  assign wready  = (write_state == s_idle) && !have_w  && !rst;
+  assign bvalid  = (write_state == s_resp) && !rst;
+  assign bresp   = 2'b00;
+
+
+  always @(posedge clk) begin
+    if (rst) begin
+      write_wait_counter <= '0;
+      have_aw <= 1'b0; 
+      have_w <= 1'b0;
+    end else if (write_state == s_idle) begin
+      if (aw_fire) begin
+        awaddr_q <= awaddr;
+        have_aw  <= 1'b1;
+      end
+      if (w_fire) begin
+        wdata_q <= wdata;
+        wstrb_q <= wstrb;
+        have_w  <= 1'b1;
+      end
+      write_wait_counter <= DELAY;
+    end else if (write_state == s_access) begin
+      if (write_wait_counter > 0) begin
+        write_wait_counter <= write_wait_counter - 1;
+      end else begin
+        pmem_write(awaddr_q, wdata_q, {4'b0, wstrb_q});
+      end
+    end else if (write_state == s_resp && next_write_state == s_idle) begin 
+      have_aw <= 1'b0; 
+      have_w <= 1'b0; 
     end
   end
 `endif

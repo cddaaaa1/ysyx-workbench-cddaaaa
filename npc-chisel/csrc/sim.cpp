@@ -50,7 +50,7 @@ void sim_reset(int cycles) {
   top->reset = 1;
   while (cycles-- > 0) single_cycle();
   top->reset = 0;
-  eval_and_dump();
+  // eval_and_dump();
   npc_state = NPCState{};
 }
 

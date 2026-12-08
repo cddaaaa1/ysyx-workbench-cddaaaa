@@ -12,5 +12,5 @@ make -C my-test/c TEST=iringbuf ARCH=riscv32-nemu mainargs=abort run
 
 ```sh
 make -C my-test/asm TEST=prog_sb run WAVE=1                        # 运行测试并生成 prog_sb.vcd 波形
-gtkwave my-test/asm/build/prog_sb.vcd my-test/gtkw/simplebus.gtkw  # 按 SimpleBus 布局查看波形
+gtkwave my-test/asm/build/prog_sb.vcd my-test/gtkw/axi4lite.gtkw   # 按 AXI4-Lite 布局查看波形
 ```

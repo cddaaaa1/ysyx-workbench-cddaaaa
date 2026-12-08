@@ -1,0 +1,140 @@
+[*] AXI4-Lite - npc-chisel / prog_sb
+[timestart] 234
+[size] 1440 900
+*-3.100000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[signals_width] 225
+[sst_expanded] 0
+@28
+TOP.top.clock
+TOP.top.reset
+@22
+TOP.top.npc.ifu.pcReg[31:0]
+TOP.top.npc.ifu.instReg[31:0]
+@800200
+-DMEM - AW / write address
+@28
+[color] 2
+TOP.top.dmem.awvalid
+[color] 2
+TOP.top.dmem.awready
+@22
+[color] 2
+TOP.top.dmem.awaddr[31:0]
+@1000200
+-DMEM - AW / write address
+@800200
+-DMEM - W / write data
+@28
+[color] 2
+TOP.top.dmem.wvalid
+[color] 2
+TOP.top.dmem.wready
+@22
+[color] 2
+TOP.top.dmem.wdata[31:0]
+@28
+[color] 2
+TOP.top.dmem.wstrb[3:0]
+@1000200
+-DMEM - W / write data
+@800200
+-DMEM - B / write response
+@28
+[color] 2
+TOP.top.dmem.bvalid
+[color] 2
+TOP.top.dmem.bready
+[color] 2
+TOP.top.dmem.bresp[1:0]
+@1000200
+-DMEM - B / write response
+@800200
+-DMEM - AR / read address
+@28
+[color] 4
+TOP.top.dmem.arvalid
+[color] 4
+TOP.top.dmem.arready
+@22
+[color] 4
+TOP.top.dmem.araddr[31:0]
+@1000200
+-DMEM - AR / read address
+@800200
+-DMEM - R / read data
+@28
+[color] 4
+TOP.top.dmem.rvalid
+[color] 4
+TOP.top.dmem.rready
+@22
+[color] 4
+TOP.top.dmem.rdata[31:0]
+@28
+[color] 4
+TOP.top.dmem.rresp[1:0]
+@1000200
+-DMEM - R / read data
+@c00200
+-IFU / IMEM - fetch and delivery
+@22
+TOP.top.npc.ifu.state[1:0]
+@28
+TOP.top.imem.arvalid
+TOP.top.imem.arready
+@22
+TOP.top.imem.araddr[31:0]
+@28
+TOP.top.imem.rvalid
+TOP.top.imem.rready
+@22
+TOP.top.imem.rdata[31:0]
+@28
+TOP.top.imem.rresp[1:0]
+TOP.top.npc.ifu.io_out_valid
+TOP.top.npc.ifu.io_out_ready
+@22
+TOP.top.imem.read_state[1:0]
+TOP.top.imem.read_wait_counter[7:0]
+@1401200
+-IFU / IMEM - fetch and delivery
+@c00200
+-LSU / WBU - requests and completion
+@28
+TOP.top.npc.lsu.isStore
+TOP.top.npc.lsu.isLoad
+TOP.top.npc.lsu.write_state
+TOP.top.npc.lsu.awSent
+TOP.top.npc.lsu.wSent
+TOP.top.npc.lsu.read_state
+TOP.top.npc.lsu.io_in_valid
+TOP.top.npc.lsu.io_in_ready
+TOP.top.npc.lsu.io_out_valid
+TOP.top.npc.wbu.commit
+TOP.top.npc.wbu.io_gpr_wen
+@22
+TOP.top.npc.wbu.io_gpr_waddr[3:0]
+TOP.top.npc.wbu.io_gpr_wdata[31:0]
+@1401200
+-LSU / WBU - requests and completion
+@c00200
+-DMEM - latched requests and delay
+@22
+TOP.top.dmem.write_state[1:0]
+@28
+TOP.top.dmem.have_aw
+@22
+TOP.top.dmem.awaddr_q[31:0]
+@28
+TOP.top.dmem.have_w
+@22
+TOP.top.dmem.wdata_q[31:0]
+@28
+TOP.top.dmem.wstrb_q[3:0]
+@22
+TOP.top.dmem.write_wait_counter[7:0]
+TOP.top.dmem.read_state[1:0]
+TOP.top.dmem.araddr_q[31:0]
+TOP.top.dmem.read_wait_counter[7:0]
+@1401200
+-DMEM - latched requests and delay

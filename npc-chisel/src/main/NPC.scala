@@ -4,8 +4,8 @@ import chisel3._
 
 class NPC extends Module {
   val io = IO(new Bundle {
-    val imem = Flipped(new MemIO)
-    val dmem = Flipped(new MemIO)
+    val imem = Flipped(new AXI4Lite)
+    val dmem = Flipped(new AXI4Lite)
   })
 
   val ifu = Module(new IFU)
@@ -15,8 +15,8 @@ class NPC extends Module {
   val wbu = Module(new WBU)
   val gpr = Module(new GPR)
 
-  io.imem <> ifu.io.mem
-  io.dmem <> lsu.io.mem
+  io.imem <> ifu.io.imem
+  io.dmem <> lsu.io.dmem
 
   idu.io.gpr :<>= gpr.io.read
   idu.io.in  :<>= ifu.io.out
