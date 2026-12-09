@@ -1,0 +1,133 @@
+[*]
+[*] GTKWave Analyzer v3.3.126 (w)1999-2026 BSI
+[*] Wed Dec  9 03:19:55 2026
+[*]
+[dumpfile] "/home/cddaaaa/Projects/ysyx/ysyx-workbench-cddaaaa/my-test/asm/build/prog_sb.vcd"
+[dumpfile_mtime] "Wed Dec  9 03:23:33 2026"
+[dumpfile_size] 37433
+[savefile] "/home/cddaaaa/Projects/ysyx/ysyx-workbench-cddaaaa/my-test/gtkw/arbiter_xbar.gtkw"
+[timestart] 196
+[size] 1989 900
+[pos] -1 -1
+*-3.700000 -1 259 267 283 291 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] TOP.
+[treeopen] TOP.top.
+[sst_width] 297
+[signals_width] 398
+[sst_expanded] 1
+[sst_vpaned_height] 261
+@28
+TOP.top.clock
+TOP.top.reset
+@800200
+-Arbitration
+@200
+-0 idle   1 IFU read   2 LSU read   3 LSU write
+@22
++{Arbiter state} TOP.top.arbiter.state[1:0]
+@28
+[color] 3
++{IFU ARVALID} TOP.top.arbiter.io_ifu_arvalid
+[color] 3
++{IFU ARREADY} TOP.top.arbiter.io_ifu_arready
+@1000200
+-Arbitration
+@800200
+-Xbar routing
+@200
+-0 idle   1 UART read   2 UART write   3 MEM read   4 MEM write
+@22
++{Xbar state} TOP.top.xbar.state[2:0]
+@28
+[color] 5
++{Xbar in ARVALID} TOP.top.xbar.io_upstream_arvalid
+[color] 5
++{Xbar in ARREADY} TOP.top.xbar.io_upstream_arready
+@1000200
+-Xbar routing
+@200
+-Handshake bits = VALID READY
+@c00200
+-Read address (AR)
+@28
+[color] 3
+#{IFU AR} TOP.top.arbiter.io_ifu_arvalid TOP.top.arbiter.io_ifu_arready
+[color] 2
+#{LSU AR} TOP.top.arbiter.io_lsu_arvalid TOP.top.arbiter.io_lsu_arready
+[color] 5
+#{Arbiter-Xbar AR} TOP.top.xbar.io_upstream_arvalid TOP.top.xbar.io_upstream_arready
+[color] 6
+#{UART AR} TOP.top.xbar.io_uart_arvalid TOP.top.xbar.io_uart_arready
+[color] 4
+#{MEM AR} TOP.top.xbar.io_mem_arvalid TOP.top.xbar.io_mem_arready
+@1401200
+-Read address (AR)
+@c00200
+-Read response (R)
+@28
+[color] 3
+#{IFU R} TOP.top.arbiter.io_ifu_rvalid TOP.top.arbiter.io_ifu_rready
+[color] 2
+#{LSU R} TOP.top.arbiter.io_lsu_rvalid TOP.top.arbiter.io_lsu_rready
+[color] 5
+#{Arbiter-Xbar R} TOP.top.xbar.io_upstream_rvalid TOP.top.xbar.io_upstream_rready
+[color] 6
+#{UART R} TOP.top.xbar.io_uart_rvalid TOP.top.xbar.io_uart_rready
+[color] 4
+#{MEM R} TOP.top.xbar.io_mem_rvalid TOP.top.xbar.io_mem_rready
+@1401200
+-Read response (R)
+@c00200
+-Write (AW, W, B)
+@28
+[color] 2
+#{LSU AW} TOP.top.arbiter.io_lsu_awvalid TOP.top.arbiter.io_lsu_awready
+[color] 5
+#{Arbiter-Xbar AW} TOP.top.xbar.io_upstream_awvalid TOP.top.xbar.io_upstream_awready
+[color] 6
+#{UART AW} TOP.top.xbar.io_uart_awvalid TOP.top.xbar.io_uart_awready
+[color] 4
+#{MEM AW} TOP.top.xbar.io_mem_awvalid TOP.top.xbar.io_mem_awready
+[color] 2
+#{LSU W} TOP.top.arbiter.io_lsu_wvalid TOP.top.arbiter.io_lsu_wready
+[color] 5
+#{Arbiter-Xbar W} TOP.top.xbar.io_upstream_wvalid TOP.top.xbar.io_upstream_wready
+[color] 6
+#{UART W} TOP.top.xbar.io_uart_wvalid TOP.top.xbar.io_uart_wready
+[color] 4
+#{MEM W} TOP.top.xbar.io_mem_wvalid TOP.top.xbar.io_mem_wready
+[color] 2
+#{LSU B} TOP.top.arbiter.io_lsu_bvalid TOP.top.arbiter.io_lsu_bready
+[color] 5
+#{Arbiter-Xbar B} TOP.top.xbar.io_upstream_bvalid TOP.top.xbar.io_upstream_bready
+[color] 6
+#{UART B} TOP.top.xbar.io_uart_bvalid TOP.top.xbar.io_uart_bready
+[color] 4
+#{MEM B} TOP.top.xbar.io_mem_bvalid TOP.top.xbar.io_mem_bready
+@1401200
+-Write (AW, W, B)
+@c00200
+-Address forwarding
+@22
+[color] 3
++{IFU ARADDR} TOP.top.arbiter.io_ifu_araddr[31:0]
+[color] 2
++{LSU ARADDR} TOP.top.arbiter.io_lsu_araddr[31:0]
+[color] 5
++{Arbiter-Xbar ARADDR} TOP.top.xbar.io_upstream_araddr[31:0]
+[color] 6
++{UART ARADDR} TOP.top.xbar.io_uart_araddr[31:0]
+[color] 4
++{MEM ARADDR} TOP.top.xbar.io_mem_araddr[31:0]
+[color] 2
++{LSU AWADDR} TOP.top.arbiter.io_lsu_awaddr[31:0]
+[color] 5
++{Arbiter-Xbar AWADDR} TOP.top.xbar.io_upstream_awaddr[31:0]
+[color] 6
++{UART AWADDR} TOP.top.xbar.io_uart_awaddr[31:0]
+[color] 4
++{MEM AWADDR} TOP.top.xbar.io_mem_awaddr[31:0]
+@1401200
+-Address forwarding
+[pattern_trace] 1
+[pattern_trace] 0

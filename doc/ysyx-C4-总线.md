@@ -457,6 +457,9 @@ gtkwave my-test/asm/build/prog_sb.vcd my-test/gtkw/axi4lite.gtkw
 ```
  
 **调度**
+
+由上到下，优先级越高
+
 ```scala 
 val grant = MuxCase(s_idle, Seq(
     (io.lsu.awvalid || io.lsu.wvalid) -> s_lsu_write,
@@ -474,22 +477,11 @@ val grant = MuxCase(s_idle, Seq(
 **转发**
 
 ```scala 
-  val route = Mux(state === s_idle, grant, state)
-
-  switch(route) {
-    is(s_ifu_read) {
-      connectAXI(io.ifu)
-    }
-    is(s_lsu_read, s_lsu_write) {
-      connectAXI(io.lsu)
-    }
-  }
-
-  def connectAXI(master: AXI4Lite): Unit = {
-    master :<>= io.mem
+  switch(state) {
+    is(s_ifu_read) { io.ifu :<>= io.downstream }
+    is(s_lsu_read, s_lsu_write) { io.lsu :<>= io.downstream }
   }
 ```
-
 
 ### AXI4-Lite UART 
 
@@ -504,6 +496,38 @@ val grant = MuxCase(s_idle, Seq(
 | LSU | ---> |         |      |      | ---> | SRAM|  [0x8000_0000, 0x80ff_ffff)
 +-----+      +---------+      +------+      +-----+
 ```
+
+**状态机**
+
+与仲裁器类似，在valid信号拉高时进行地址译码来判断如何接线
+
+**错误响应** 
+
+TODO：目前未映射的地址会卡住aribter 和 xbar的状态机，需要添加错误响应
+
+#### uart 
+
+照搬MEM.sv 中实现，写通路 改为： 
+
+```scala
+if (awaddr_q == 32'h1000_0000 && wstrb_q[0])
+    $write("%c", wdata_q[7:0]);
+```
+读通路还是走 `pmem_read(araddr_q)` 因为需要调用C函数来获取时间
+
+
+**arbiter和xbar的时序**
+
+| 周期 | Arbiter 状态 | Xbar 状态 | IFU 端 (V,R) | MEM 端 (V,R) | 本拍发生的事 |
+|---|---|---|---|---|---|
+| T1 · 201 ns | idle | idle | (1,0) | (0,1) | IFU 发出取指请求arvalid，Arbiter 选中 IFU。 |
+| T2 · 203 ns | ifu_read | idle | (1,0) | (0,1) | Arbiter 接通 IFU 和 Xbar。Xbar 看到 ARVALID=1，地址命中 MEM。 |
+| T3 · 205 ns | ifu_read | mem_read | (1,1) | (1,1) | Xbar 接通 MEM。请求到达 MEM，ARREADY 传回 IFU，握手条件满足。 |
+| T4 · 207 ns | ifu_read | mem_read | (0,0) | (0,0) | 在这个上升沿完成 AR 握手。MEM 锁存地址，IFU 转入等待 R 响应 |
+
+(V,R) 表示 (ARVALID, ARREADY)
+
+![aribter和xbar的时序](../pic/C4-arbiter和xbar时序.png)
 
 ## 其他
 
@@ -528,6 +552,7 @@ void sim_reset(int cycles) {
   npc_state = NPCState{};
 }
 ```
+
 仿真将撤销复位和拉高时钟放在了同一次eval()中处理，reset=0 后的第一次状态判断在201ns的时钟上沿；此时IFU在s_req, 所以reqValid=1,IMEM 在s_idle, 所以reqReady=1。IFU 进入 s_wait_resp，IMEM 进入 s_access。等 eval() 返回，两个状态都已更新，两个请求信号也都已变回 0。
 
 **解决方案**
@@ -583,3 +608,4 @@ val route = Mux(state === s_idle, grant, state)
 ### 串口忽略WSTRB 
 
 ### 访问未映射地址， RRESP/BRESP未返回错误响应
+

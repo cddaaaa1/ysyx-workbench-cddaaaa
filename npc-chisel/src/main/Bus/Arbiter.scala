@@ -7,7 +7,7 @@ class Arbiter extends Module {
   val io = IO(new Bundle {
     val ifu = new AXI4Lite
     val lsu = new AXI4Lite
-    val mem = Flipped(new AXI4Lite)
+    val downstream = Flipped(new AXI4Lite)
   })
 
   val s_idle :: s_ifu_read :: s_lsu_read :: s_lsu_write :: Nil = Enum(4)
@@ -28,14 +28,11 @@ class Arbiter extends Module {
 
   io.ifu.setSlaveDefaults()
   io.lsu.setSlaveDefaults()
-  io.mem.setMasterDefaults()
+  io.downstream.setMasterDefaults()
 
   switch(state) {
-    is(s_ifu_read) { connectAXI(io.ifu) }
-    is(s_lsu_read, s_lsu_write) { connectAXI(io.lsu) }
-  }
-
-  def connectAXI(master: AXI4Lite): Unit = {
-    master :<>= io.mem
+    is(s_ifu_read)  { AXI4LiteConnect.connectRead(io.ifu, io.downstream) }
+    is(s_lsu_read)  { AXI4LiteConnect.connectRead(io.lsu, io.downstream) }
+    is(s_lsu_write) { AXI4LiteConnect.connectWrite(io.lsu, io.downstream)}
   }
 }
