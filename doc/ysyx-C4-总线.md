@@ -563,11 +563,11 @@ static uint64_t get_time(void) {
   uint32_t low  = *(volatile uint32_t *)RTC_ADDR;
   uint32_t high = *(volatile uint32_t *)(RTC_ADDR + 4);
   uint64_t cycles = ((uint64_t)high << 32) | low;
-  return cycles * 1000000ULL / NPC_FREQ;
+  return cycles / NPC_FREQ_MHZ;
 }
 ```
 
-`NPC_FREQ` 表示每个程序秒对应的周期数，`get_time()` 据此把周期数换算成微秒。初始化时记录 `boot_time`，之后 `AM_TIMER_UPTIME` 返回 `get_time() - boot_time`。当前写法先乘后除，长时间运行时需留意 64 位中间乘积溢出。
+`NPC_FREQ_MHZ` 表示每微秒的周期数。例如 300 MHz 对应每微秒 300 个周期，直接将 64 位周期数除以 300 即可得到整微秒，避免中间乘积溢出。初始化时记录 `boot_time`，之后 `AM_TIMER_UPTIME` 返回 `get_time() - boot_time`。
 
 **测试与周期上限**
 
@@ -576,7 +576,7 @@ make -C am-kernels/tests/am-tests ARCH=riscv32e-npc mainargs=t run
 ```
 
 1. C2-输入输出 的 `pmem_read()` 直接获取主机，所以可以玩观察到测试每现实中的一秒打印一行。
-2. 本轮修改后，程序中的一秒不在是现实世界的一秒，而是NPC跑一秒所对应仿真的事件。所以打印之间的真实间隔约为 `NPC_FREQ / 主机每秒仿真的周期数`。 当NPC频率为300MHZ时，预期3 亿多周期才能打印一句，仿真时间在一分钟以上。
+2. 使用 CLINT 后，程序每经过一个仿真秒打印一行。两行之间的真实间隔（秒）约为 `NPC_FREQ_MHZ × 1000000 / 主机每秒仿真的周期数`。设 `NPC_FREQ_MHZ=300`，每行间隔约 3 亿个周期。
 
 
 ## 其他
