@@ -69,7 +69,7 @@ ecc run --project npc --run-id chisel-recheck
 cat npc/runs/chisel-recheck/Synthesis_yosys/report/post_synthesis/qor_summary.rpt
 ```
 
-单周期版本的原始报告保存在 `npc/runs/chisel/`，其中 `clock` 的 `FREQ` 为 281 MHz。用当前 AXI4-Lite 版本重跑时，应读取新报告中的频率和新仿真的周期数。
+单周期版本的原始报告保存在 `npc/runs/chisel/`，其中 `clock` 的 `FREQ` 为 281 MHz。
 
 **DPI-C 无法被综合**
 最初，MEM 实例化在 IFU 和 LSU 内部，通过 DPI-C 访问仿真存储器。DPI-C 调用无法综合。ebreak 和 sim_retire 仅接收 NPC 的状态信息，可以通过 SYNTHESIS 宏屏蔽相关仿真代码。MEM 的 rdata 则向 NPC 提供指令和数据，直接清空 MEM 会使 NPC 内部依赖 rdata 的信号失去驱动。
@@ -420,6 +420,7 @@ io.dmem.awvalid := writeReq && !awSent && reqEnabled
 io.dmem.wvalid  := writeReq && !wSent && reqEnabled
 ```
 
+
 ### 测试AXI4-Lite 
 
 **回归测试**
@@ -435,6 +436,7 @@ io.dmem.wvalid  := writeReq && !wSent && reqEnabled
 make -C my-test/asm TEST=prog_sb run WAVE=1
 gtkwave my-test/asm/build/prog_sb.vcd my-test/gtkw/axi4lite.gtkw
 ```
+
 
 ### AXI4-Lite 仲裁器
 
@@ -483,6 +485,7 @@ val grant = MuxCase(s_idle, Seq(
   }
 ```
 
+
 ### AXI4-Lite UART 
 
 #### xbar 
@@ -505,6 +508,7 @@ val grant = MuxCase(s_idle, Seq(
 
 TODO：目前未映射的地址会卡住aribter 和 xbar的状态机，需要添加错误响应
 
+
 #### uart 
 
 照搬MEM.sv 中实现，写通路 改为： 
@@ -514,7 +518,6 @@ if (awaddr_q == 32'h1000_0000 && wstrb_q[0])
     $write("%c", wdata_q[7:0]);
 ```
 读通路还是走 `pmem_read(araddr_q)` 因为需要调用C函数来获取时间
-
 
 **arbiter和xbar的时序**
 
@@ -528,6 +531,53 @@ if (awaddr_q == 32'h1000_0000 && wstrb_q[0])
 (V,R) 表示 (ARVALID, ARREADY)
 
 ![aribter和xbar的时序](../pic/C4-arbiter和xbar时序.png)
+
+
+
+### AXI4-Lite CLINT 
+
+**CLINT 中断控制器**
+
+- CLINT 中包含mtime（计时值）和 mtimecmp（计时到期值） 两个寄存器
+- 当mtime >= mtimecmp, CLINT 向 CPU发出定时器中断请求
+
+#### mtime 实现
+
+当前 NPC 只实现 CLINT 的计时功能。`mtime` 是 64 位只读寄存器，复位时清零，之后每个时钟周期加一。在这个实现中，`mtime` 和 E 阶段的 `mcycle` 都按周期计数。软件通过内存映射地址读取 `mtime`，通过 CSR 读取 `mcycle`。
+
+**总线与 CLINT**
+
+CLINT 沿用 MEM、UART 的 AXI4-Lite 状态机。Xbar 将以下两个地址的访问转发给 CLINT，误写任一地址都会触发仿真中的 `$error`。
+
+| 读地址 | CLINT 的行为 |
+| --- | --- |
+| `0x20000000` | 返回 `mtime[31:0]`，同时锁存该拍的 `mtime[63:32]` |
+| `0x20000004` | 返回上次读低位时锁存的高 32 位 |
+
+**软件读取**
+
+RV32 需要两次 32 位读取才能取得完整的 `mtime`。软件约定**先读低位，再读高位**。即使低位在两次读取之间从 `0xffffffff` 回绕到 `0`，读到的高位仍与之前的低位属于同一拍。
+
+```c
+static uint64_t get_time(void) {
+  uint32_t low  = *(volatile uint32_t *)RTC_ADDR;
+  uint32_t high = *(volatile uint32_t *)(RTC_ADDR + 4);
+  uint64_t cycles = ((uint64_t)high << 32) | low;
+  return cycles * 1000000ULL / NPC_FREQ;
+}
+```
+
+`NPC_FREQ` 表示每个程序秒对应的周期数，`get_time()` 据此把周期数换算成微秒。初始化时记录 `boot_time`，之后 `AM_TIMER_UPTIME` 返回 `get_time() - boot_time`。当前写法先乘后除，长时间运行时需留意 64 位中间乘积溢出。
+
+**测试与周期上限**
+
+```sh
+make -C am-kernels/tests/am-tests ARCH=riscv32e-npc mainargs=t run
+```
+
+1. C2-输入输出 的 `pmem_read()` 直接获取主机，所以可以玩观察到测试每现实中的一秒打印一行。
+2. 本轮修改后，程序中的一秒不在是现实世界的一秒，而是NPC跑一秒所对应仿真的事件。所以打印之间的真实间隔约为 `NPC_FREQ / 主机每秒仿真的周期数`。 当NPC频率为300MHZ时，预期3 亿多周期才能打印一句，仿真时间在一分钟以上。
+
 
 ## 其他
 
@@ -565,6 +615,7 @@ void sim_reset(int cycles) {
 
 首次取指的握手时序见 [arvalid 复位时序](#arvalid-复位时序)。
 
+
 ### Arbiter 中组合路径修改
 
 **修改前**
@@ -601,11 +652,20 @@ val route = Mux(state === s_idle, grant, state)
   }
 ```
 
-### <> 和 :<>= 连接
+### 中断和异常
 
-### LSU 未握手的写数据依赖上游保持
+**异常**
 
-### 串口忽略WSTRB 
+由 CPU 在执行当前指令时检测到的内部错误或特殊事件触发，为同步事件 
 
-### 访问未映射地址， RRESP/BRESP未返回错误响应
+- 非法指令异常
+- 取值访问异常
+- 缺页异常
+
+**中断**
+
+通常来自CPU 外部设备的异步事件
+
+- 外部IO中断，如按下一个键
+- 处理器间中断
 
