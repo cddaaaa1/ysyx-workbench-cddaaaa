@@ -30,7 +30,7 @@ module UART (
   input  wire        bready
 );
 `ifndef SYNTHESIS
-  
+
   import "DPI-C" function int unsigned pmem_read(input int unsigned raddr);
 
   parameter logic [1:0] s_idle = 2'b00, s_access = 2'b01, s_resp = 2'b10;
@@ -71,7 +71,7 @@ module UART (
       if (read_wait_counter > 0) begin
         read_wait_counter <= read_wait_counter - 1;
       end else begin
-        rdata <= pmem_read(araddr_q);
+        $error("error: read from UART is not allowed ");
       end
     end
   end

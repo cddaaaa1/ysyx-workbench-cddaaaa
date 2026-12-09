@@ -10,7 +10,7 @@
 #include <inttypes.h>
 
 #ifndef MAX_CYCLE
-#define MAX_CYCLE 200000000ULL
+#define MAX_CYCLE 2000000000ULL
 #endif
 
 #define MAX_INST_TO_PRINT 10

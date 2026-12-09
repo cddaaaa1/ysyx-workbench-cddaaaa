@@ -15,3 +15,10 @@ class UART extends ExtModule {
   val io = FlatIO(new AXI4Lite)
   addPath("src/main/Device/UART.sv")
 }
+
+class CLINT extends ExtModule {
+  val clk = IO(Input(Clock()))
+  val rst = IO(Input(Bool()))
+  val io = FlatIO(new AXI4Lite)
+  addPath("src/main/Device/CLINT.sv")
+}
