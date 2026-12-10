@@ -94,7 +94,7 @@ hello_intr()                                     intr.c
 
 #### AM 异常处理机制
 
-**Context**
+**Context 上下文**
 
 `Context *c` 是保存寄存器值的栈帧，__am_irq_handle 通过栈上的值来获得 gpr, mcause, mstatus, mepc
 
@@ -105,6 +105,9 @@ struct Context {
   void *pdir;
 };
 ```
+
+
+
 
 **Event**
 
@@ -135,10 +138,13 @@ trap.S 保存context后，用 call 直接调用
 
 ```cpp 
 Context* __am_irq_handle(Context *c) {
+  print_context(c);
   if (user_handler) {
     Event ev = {0};
     switch (c->mcause) {
     // AM 通过栈上的mcause 来判断异常类型，注册处理事件
+      // 识别到异常号，打包成编号为EVENT_YIELD的自陷事件
+      // 保存上下文阶段保存在栈上的mepc为ecall的PC，这里mepc+4,使得将来返回到自陷指令的下一条指令
       case 0x0b: ev.event = EVENT_YIELD; c->mepc += 0x4; break;  
       default: ev.event = EVENT_ERROR; break;
     }
@@ -149,7 +155,7 @@ Context* __am_irq_handle(Context *c) {
 }
 ```
 
-##### NEMU-硬件模拟 
+#### NEMU-硬件模拟 
 
 **csrw**
 
@@ -163,7 +169,6 @@ Context* __am_irq_handle(Context *c) {
 
 - 伪指令展开: `csrr	t0,mcause` -> `csrrs t0, mcause, x0`。 因为`rs1 = x0`, CSR不会更新，只由rd读取CSR旧值
 - nemu模拟: `t = CSR(s), CSR(s) = t | src1, R(rd) = t `
-
 
 
 **ecall**
@@ -181,4 +186,14 @@ word_t isa_raise_intr(word_t NO, vaddr_t epc) {  // raise interrupt, 及触发�
 }
 ```
 
+#### 测试
+
+`make -C am-kernels/tests/am-tests/ ARCH=riscv32e-nemu mainargs=i run`
+
+**打印context**: 在__am_irq_handle()中通过printf输出上下文c的内容
+
+**通过sdb观察触发自陷时的寄存器状态**
+
+
+### etrace 异常处理追踪
 
