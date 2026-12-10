@@ -54,7 +54,20 @@ static void decode_operand(Decode *s, int *rd, word_t *src1, word_t *src2, word_
   }
 }
 
+static word_t *csr_ptr(unsigned code) {
+  switch (code) {
+    case 0x300: return &cpu.mstatus;
+    case 0x305: return &cpu.mtvec;
+    case 0x341: return &cpu.mepc;
+    case 0x342: return &cpu.mcause;
+    default: panic("unsupported CSR address: 0x%03x", code);
+  }
+}
+
+#define CSR(s) (*csr_ptr(BITS((s)->isa.inst, 31, 20)))
+
 static int decode_exec(Decode *s) {
+  static uint64_t t;   // temp value
   s->dnpc = s->snpc;
 
 #define INSTPAT_INST(s) ((s)->isa.inst)
@@ -129,7 +142,13 @@ static int decode_exec(Decode *s) {
   INSTPAT("0000000 ????? ????? 110 ????? 01100 11", or     , R, R(rd) = src1 | src2);         
   INSTPAT("0000000 ????? ????? 111 ????? 01100 11", and    , R, R(rd) = src1 & src2);
 
+  INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall  , I, s->dnpc = isa_raise_intr(0x0b, s->pc););
+  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret   , R, s->dnpc = cpu.mepc);
   INSTPAT("0000000 00001 00000 000 00000 11100 11", ebreak , N, NEMUTRAP(s->pc, R(10))); // R(10) is $a0
+
+  //Zicsr
+  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw,   I, t = CSR(s), CSR(s) = src1,     R(rd) = t);
+  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs  , I, t = CSR(s), CSR(s) = t | src1, R(rd) = t);
 
   //RV32M 
   INSTPAT("0000001 ????? ????? 000 ????? 01100 11", mul,   R, R(rd) = src1 * src2);
