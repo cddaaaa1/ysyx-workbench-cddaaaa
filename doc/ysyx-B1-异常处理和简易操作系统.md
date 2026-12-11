@@ -1,6 +1,6 @@
 # 异常处理和简易操作系统
 
-## 异常响应机制
+## 异常响应机制 （PA 3.1）
 
 ### 中断和异常
 
@@ -107,8 +107,6 @@ struct Context {
 ```
 
 
-
-
 **Event**
 
 Event（事件） 是 AM 对这次陷入的分类。
@@ -131,6 +129,7 @@ typedef struct {
 | mcause | OFFSET_CAUSE =  16 * 4        |
 | mstatus| OFFSET_STATUS = 17 * 4        |
 | mepc   | OFFSET_EPC = 18 * 4           |
+
 
 **AM的中断处理函数**
 
@@ -196,4 +195,78 @@ word_t isa_raise_intr(word_t NO, vaddr_t epc) {  // raise interrupt, 及触发�
 
 
 ### etrace 异常处理追踪
+
+## 简易操作系统
+
+### yield-os 
+
+main()
+├─ cte_init(schedule)          把 schedule 注册为 AM 的事件处理函数
+├─ kcontext(..., f, (void*)1L)  用 pcb[0] 的栈准备初始上下文，指针存入 pcb[0].cp
+├─ kcontext(..., f, (void*)2L)  用 pcb[1] 的栈准备初始上下文，指针存入 pcb[1].cp
+└─ yield()                     ecall 
+   └─ __am_asm_trap            AM 进入 trap.S，保存当前执行流的上下文
+      └─ __am_irq_handle       AM 将这次异常识别为 EVENT_YIELD，调用已注册的事件处理函数
+         └─ schedule(ev, prev) AM 传入刚保存的上下文，取回下一份要恢复的上下文
+            └─ f(arg)          kcontext 指定从 f 的入口开始执行
+               ├─ putch(...)   arg 为 1 时打印 A，为 2 时打印 B
+               ├─ for (...) ;  执行空循环，稍作延时
+               └─ yield()      主动让出 CPU，再次触发调度
+
+**PCB 进程控制块**
+
+```cpp
+typedef union {
+  uint8_t stack[STACK_SIZE];  // 线程的栈
+  struct { Context *cp; };    // context point, 指向恢复此线程的上下文
+} PCB;
+```
+
+**kernel context 内核上下文**
+
+创建线程的初始上下文
+
+```cpp 
+Context *kcontext(Area kstack, void (*entry)(void *), void *arg) {
+  Context *c  = (Context *)(kstack.end - sizeof(Context));    // 从栈顶向下留出一个Context的空间
+  c->mepc = (uintptr_t)entry;                                 // entry地址存入上下文，恢复时CPU从entry 开始执行
+  c->mstatus = 0x1800;                                        // 设置机器状态寄存器
+  c->gpr[10] = (uintptr_t)arg;                                // 通过 a0（x10）向 entry 传入第一个参数
+  return c; 
+}
+```
+```
+|               |
++---------------+ <---- kstack.end
+|               |
+|    context    |
+|               |
++---------------+ <--+
+|               |    |
+|               |    |
+|               |    |
+|               |    |
++---------------+    |
+|       cp      | ---+
++---------------+ <---- kstack.start
+|               |
+```
+
+**内核线程的参数**
+
+trap.S 如何通过 a0 传递上下文地址
+
+```asm
+mv a0, sp             # 将当前上下文地址放入a0,作为参数
+call __am_irq_handle  # a0 保存返回值，即选中的上下文地址
+mv sp, a0             # 让sp指向handle返回的上下文地址  
+```
+
+```cpp
+Context* __am_irq_handle(Context *c){    // 传参，对应 mov a0, sp 
+  c = user_handler(ev, c);  // 调用 schedule，返回后 c 等于 pcb[1].cp
+  // ...
+  return c;                 // 把 B 的 Context * 返回给汇编, 对应 mov sp, a0
+}
+```
 
