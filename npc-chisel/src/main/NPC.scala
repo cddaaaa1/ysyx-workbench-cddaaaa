@@ -28,8 +28,8 @@ class NPC extends Module {
   wbu.io.in  :<>= lsu.io.out
   wbu.io.a0    := gpr.io.a0
   gpr.io.write := wbu.io.gpr
-  csr.io.write := wbu.io.csr
-
+  csr.io.write := wbu.io.csr_write
+  csr.io.trap  := wbu.io.csr_trap
 
   ifu.io.redirect        := exu.io.out.bits.redirect
   ifu.io.redirect_target := exu.io.out.bits.redirect_target

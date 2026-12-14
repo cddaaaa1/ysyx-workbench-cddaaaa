@@ -48,7 +48,9 @@ object Instructions {
 
   def CSRRS = BitPat("b?????????????????010?????1110011")
   def CSRRW = BitPat("b?????????????????001?????1110011")
- 
+
+  def ECALL = BitPat("b00000000000000000000000001110011")
+  def MRET  = BitPat("b00110000001000000000000001110011")
 }
 
 class IDUCtrlSignals extends Bundle {
@@ -186,6 +188,9 @@ object DECODER {
 
     CSRRS -> List(ImmNone, AluOr   , NoJump, Src1Rs1, Src2Csr, LsuNone, WbCsr, true.B, true.B),
     CSRRW -> List(ImmNone, AluPassA, NoJump, Src1Rs1, Src2Rs2, LsuNone, WbCsr, true.B, true.B),
+
+    ECALL -> List(ImmNone, AluAdd  , NoJump, Src1Rs1, Src2Rs2, LsuNone, WbCsr, false.B, false.B),
+    MRET  -> List(ImmNone, AluAdd  , NoJump, Src1Rs1, Src2Rs2, LsuNone, WbCsr, false.B, false.B)
   )
 }
 

@@ -16,6 +16,8 @@ class LsuOut extends Bundle {
   val pc           = Output(UInt(32.W))
   val inst         = Output(UInt(32.W))
   val is_ebreak    = Output(Bool())
+  val is_ecall     = Output(Bool())
+  val is_mret      = Output(Bool())
 }
 
 class LSU extends Module {
@@ -152,4 +154,6 @@ class LSU extends Module {
   io.out.bits.pc               := io.in.bits.pc
   io.out.bits.inst             := io.in.bits.inst
   io.out.bits.is_ebreak        := io.in.bits.is_ebreak
+  io.out.bits.is_ecall         := io.in.bits.is_ecall
+  io.out.bits.is_mret          := io.in.bits.is_mret
 }

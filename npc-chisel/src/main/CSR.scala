@@ -25,9 +25,16 @@ class csrWriteIO extends Bundle{
   val wen   = Input(Bool())
 }
 
+class csrTrapIO extends Bundle{
+  val en    = Input(Bool()) 
+  val pc    = Input(UInt(32.W))
+  val code  = Input(UInt(32.W))
+}
+
 class csrIO extends Bundle{
   val read  = new csrReadIO()
   val write = new csrWriteIO()
+  val trap  = new csrTrapIO()
 }
 
 class CSR extends Module {
@@ -47,7 +54,10 @@ class CSR extends Module {
     switch(io.write.waddr) {
       is(csrNumber.mcycle)  { mcycle := Cat(mcycle(63, 32), io.write.wdata) }
       is(csrNumber.mcycleh) { mcycle := Cat(io.write.wdata, mcycle(31, 0)) }
+      is(csrNumber.mcause)  { mcause := io.write.wdata}
+      is(csrNumber.mstatus) { mstatus:= io.write.wdata}
       is(csrNumber.mepc)    { mepc   := io.write.wdata}
+      is(csrNumber.mtvec)   { mtvec  := io.write.wdata}
     }
   }
 
@@ -57,6 +67,24 @@ class CSR extends Module {
     is(csrNumber.marchid)   { io.read.rdata1 := marchid       }
     is(csrNumber.mcycle)    { io.read.rdata1 := mcycle(31, 0) }
     is(csrNumber.mcycleh)   { io.read.rdata1 := mcycle(63, 32)}
-    is(csrNumber.mepc)      { io.read.rdata1 := mepc          }   
+    is(csrNumber.mcause)    { io.read.rdata1 := mcause        }
+    is(csrNumber.mstatus)   { io.read.rdata1 := mstatus       }     
+    is(csrNumber.mepc)      { io.read.rdata1 := mepc          }
+    is(csrNumber.mtvec)     { io.read.rdata1 := mtvec         }   
   }
+
+  when(io.trap.en) {
+    mepc   := io.trap.pc
+    mcause := io.trap.code
+  }.elsewhen(io.write.wen) {
+    switch(io.write.waddr) {
+      is(csrNumber.mcycle)  { mcycle := Cat(mcycle(63, 32), io.write.wdata) }
+      is(csrNumber.mcycleh) { mcycle := Cat(io.write.wdata, mcycle(31, 0)) }
+      is(csrNumber.mcause)  { mcause := io.write.wdata}
+      is(csrNumber.mstatus) { mstatus:= io.write.wdata}
+      is(csrNumber.mepc)    { mepc   := io.write.wdata}
+      is(csrNumber.mtvec)   { mtvec  := io.write.wdata}
+    }
+  }
+
 }

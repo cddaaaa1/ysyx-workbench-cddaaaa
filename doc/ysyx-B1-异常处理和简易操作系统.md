@@ -274,28 +274,18 @@ Context* __am_irq_handle(Context *c){    // 传参，对应 mov a0, sp
 
 ### csr 寄存器
 
-| CSR | 地址 | 读写 | 功能 |
-|-----|------|------|------|
-| `mstatus` | 0x300 | RW | 机器状态 (MIE, MPIE 等) |
-| `mtvec` | 0x305 | RW | 异常入口地址 (trap vector) |
-| `mepc` | 0x341 | RW | 异常返回地址 |
-| `mcause` | 0x342 | RW | 异常原因码 |
-| `mvendorid` | 0xF11 | RO | 厂商 ID (只读) |
-| `marchid` | 0xF12 | RO | 架构 ID (只读) |
+mcycle 
+mvendorid 
+mvarchid 
+mepc 
+mcause 
+mtvec
 
-### csr 读写规则
+**csr 读写属性**
 
-**访问权限**决定软件能否读写这个寄存器。由硬件强制规定，比如 marchid 是只读 CSR。即使软件发出了 csrw marchid, t1，硬件也要拒绝写入并触发非法指令异常。
-
-**字段权限**某CSR的部分字段的读写规则，由软硬件分别承担
-
-| 字段属性 | 软件负责什么 | 硬件保证什么 |
-|---|---|---|
-| WPRI | 修改同一 CSR 的其他字段时保留这些位，读到这些位时忽略其值。 | 未实现的保留位只读为 0。 |
-| WLRL | 只写硬件支持的合法编码。 | 遵守合法写入规则时，读回值保证合法。写入不支持的编码时，硬件可以报异常。 |
-| WARL | 有写权限就可以提交任意编码，需要确认结果时再读回。 | 始终返回合法编码，不会仅因写入值不受支持而报异常。 |
-
-ps:当前npc-chisel未严谨考虑读写规则，仅限于硬件屏蔽对只读 CSR 的写入
+- WPRI: 一个CSR的某些为被规定成保留位;
+- WLRL：软件只写合法编码
+- WARL：软件可写任意编码，硬件保证读回合法编码。mepc 是WARL，，mepc[1:0] 必须恒为 00
 
 ### csr 指令
 
@@ -310,3 +300,17 @@ eg: `csrw mepc, t0` 伪指令 -> `csrrw x0, mepc, t0`
 eg: `csrr t0, mepc` 伪指令 -> `csrrs t0, mepc, x0`
 
 `CSR(s) = CSR | R(rs1), R(rd) = CSR`
+
+### 在 npc 中实现ecall 
+
+**同时设置mcause和mepc**
+
+
+
+**跳转到mtvec中存放的异常入口**
+
+
+
+### 在 npc 中实现 mret
+
+

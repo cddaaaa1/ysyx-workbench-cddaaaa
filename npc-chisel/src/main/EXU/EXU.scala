@@ -19,6 +19,8 @@ class ExuOut extends Bundle{
   val pc              = Output(UInt(32.W))
   val inst            = Output(UInt(32.W))
   val is_ebreak       = Output(Bool())
+  val is_ecall        = Output(Bool())
+  val is_mret         = Output(Bool())
 }
 
 class EXU extends Module {
@@ -54,12 +56,10 @@ class EXU extends Module {
   io.out.bits.pc               := io.in.bits.pc
   io.out.bits.inst             := io.in.bits.inst
   io.out.bits.is_ebreak        := io.in.bits.is_ebreak
+  io.out.bits.is_ecall         := io.in.bits.is_ecall
+  io.out.bits.is_mret          := io.in.bits.is_mret
 
   val jump_op     = io.in.bits.ctrl_signals.exu.jump_op
-  val isJal       = jump_op === JumpJal
-  val isJalr      = jump_op === JumpJalr
-  val isBranch    = jump_op === JumpBranch
-  val branchTaken = isBranch && alu.io.cmp_result
 
   val rt_src1 = MuxLookup(jump_op, io.in.bits.rd1)(Seq(
     JumpJal    -> io.in.bits.pc,
@@ -67,14 +67,21 @@ class EXU extends Module {
     JumpJalr   -> io.in.bits.rd1
   ))
 
+  val isJal       = jump_op === JumpJal
+  val isJalr      = jump_op === JumpJalr
+  val isBranch    = jump_op === JumpBranch
+  val isEcall     = io.in.bits.is_ecall
+  val isMret      = io.in.bits.is_mret
+  val branchTaken = isBranch && alu.io.cmp_result
   val rt_sum = rt_src1 + io.in.bits.imm_ext
-
-  io.out.bits.redirect        := isJal || isJalr || branchTaken
-  io.out.bits.redirect_target := MuxLookup(jump_op, rt_sum)(Seq(
+  val jump_target = MuxLookup(jump_op, rt_sum)(Seq(
     JumpJalr   -> Cat(rt_sum(31, 1), 0.U(1.W)),
     JumpBranch -> rt_sum,
     JumpJal    -> rt_sum
   ))
+
+  io.out.bits.redirect        := (isMret || isEcall || isJal || isJalr || branchTaken) && io.in.valid
+  io.out.bits.redirect_target := Mux(isEcall || isMret , io.in.bits.csr_rdata, jump_target)
 
   io.in.ready  := io.out.ready
   io.out.valid := io.in.valid

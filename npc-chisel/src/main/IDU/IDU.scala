@@ -1,7 +1,7 @@
 package npc
 
 import chisel3._
-import chisel3.util.Decoupled
+import chisel3.util.{Decoupled, MuxCase}
 
 class IduOut extends Bundle{
   val ctrl_signals = new CtrlSignals
@@ -11,9 +11,11 @@ class IduOut extends Bundle{
   val pc           = Output(UInt(32.W))
   val inst         = Output(UInt(32.W))
   val imm_ext      = Output(UInt(32.W))
-  val is_ebreak    = Bool()
   val csr_addr     = Output(UInt(12.W))
   val csr_rdata    = Output(UInt(32.W))
+  val is_ebreak    = Bool()
+  val is_ecall     = Bool()
+  val is_mret      = Bool()
 }
 
 class IDU extends Module {
@@ -40,11 +42,20 @@ class IDU extends Module {
   io.out.bits.rd1 := io.gpr.rdata1
   io.out.bits.rd2 := io.gpr.rdata2
 
-  val csrAddr = io.in.bits.inst(31, 20)
-  io.csr.raddr1         := csrAddr
+  val isEcall = Instructions.ECALL === io.in.bits.inst
+  val isMret  = Instructions.MRET === io.in.bits.inst
+
+  val csrAddr = MuxCase(io.in.bits.inst(31, 20), Seq(
+    isEcall -> csrNumber.mtvec,
+    isMret  -> csrNumber.mepc
+  ))
+
+  io.csr.raddr1 := csrAddr
+
   io.out.bits.csr_addr  := csrAddr
   io.out.bits.csr_rdata := io.csr.rdata1
-
+  io.out.bits.is_ecall  := isEcall
+  io.out.bits.is_mret   := isMret
   io.out.bits.rd_idx    := io.in.bits.inst(11, 7)
   io.out.bits.is_ebreak := (io.in.bits.inst === "b00000000000100000000000001110011".U)
 

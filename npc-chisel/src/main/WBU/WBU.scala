@@ -29,7 +29,8 @@ class WBU extends Module {
   val io = IO(new Bundle {
     val in  = Flipped(Decoupled(new LsuOut))
     val gpr = Flipped(new gprWriteIO)
-    val csr = Flipped(new csrWriteIO)
+    val csr_write = Flipped(new csrWriteIO)
+    val csr_trap  = Flipped(new csrTrapIO)
     val a0  = Input(UInt(32.W))
   })
 
@@ -46,9 +47,14 @@ class WBU extends Module {
   ))
   io.gpr.wen   := commit && io.in.bits.ctrl_signals.wbu.gpr_we && !io.in.bits.rd_idx(4)
 
-  io.csr.waddr := io.in.bits.csr_addr
-  io.csr.wdata := io.in.bits.alu_result
-  io.csr.wen   := commit && io.in.bits.ctrl_signals.wbu.csr_we
+  io.csr_write.waddr := io.in.bits.csr_addr
+  io.csr_write.wdata := io.in.bits.alu_result
+  io.csr_write.wen   := commit && io.in.bits.ctrl_signals.wbu.csr_we
+
+  val is_ecall       = io.in.bits.is_ecall
+  io.csr_trap.en     := commit && is_ecall
+  io.csr_trap.pc     := io.in.bits.pc
+  io.csr_trap.code   := Mux(is_ecall, 11.U(32.W), 0.U(32.W))
 
   val retire = Module(new SimRetire)
   retire.io.clk    := clock
