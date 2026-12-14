@@ -72,6 +72,7 @@ cat npc/runs/chisel-recheck/Synthesis_yosys/report/post_synthesis/qor_summary.rp
 单周期版本的原始报告保存在 `npc/runs/chisel/`，其中 `clock` 的 `FREQ` 为 281 MHz。
 
 **DPI-C 无法被综合**
+
 最初，MEM 实例化在 IFU 和 LSU 内部，通过 DPI-C 访问仿真存储器。DPI-C 调用无法综合。ebreak 和 sim_retire 仅接收 NPC 的状态信息，可以通过 SYNTHESIS 宏屏蔽相关仿真代码。MEM 的 rdata 则向 NPC 提供指令和数据，直接清空 MEM 会使 NPC 内部依赖 rdata 的信号失去驱动。
 
 **解决方案**: 沿用 E 阶段的做法，将 MEM 移到外层仿真模块TOP，并通过 NPC 顶层引出的存储器接口连接。综合时选择 NPC 为顶层
@@ -255,6 +256,7 @@ bready  ---> -+   主机可以接收写响应
 以下两条规则出自 Arm《AMBA AXI and ACE Protocol Specification》（IHI 0022H.c）。
 
 1. **防止死锁**　The VALID signal of the AXI interface sending information must not be dependent on the READY signal of the AXI interface receiving that information. [A3.3.1，PDF 第 44 页](https://documentation-service.arm.com/static/602a9df190ee6824a1e02b98#page=44)
+   
 2. **防止活锁**　When VALID is asserted, it must remain asserted until the handshake occurs, at a rising clock edge when VALID and READY are both asserted. [A3.2.1，PDF 第 41 页，图 A3-2](https://documentation-service.arm.com/static/602a9df190ee6824a1e02b98#page=41)
 
 ### IFU 升级成 AXI4Lite 
@@ -533,7 +535,6 @@ if (awaddr_q == 32'h1000_0000 && wstrb_q[0])
 ![aribter和xbar的时序](../pic/C4-arbiter和xbar时序.png)
 
 
-
 ### AXI4-Lite CLINT 
 
 **CLINT 中断控制器**
@@ -569,7 +570,7 @@ static uint64_t get_time(void) {
 
 `NPC_FREQ_MHZ` 表示每微秒的周期数。例如 300 MHz 对应每微秒 300 个周期，直接将 64 位周期数除以 300 即可得到整微秒，避免中间乘积溢出。初始化时记录 `boot_time`，之后 `AM_TIMER_UPTIME` 返回 `get_time() - boot_time`。
 
-**测试与周期上限**
+**测试**
 
 ```sh
 make -C am-kernels/tests/am-tests ARCH=riscv32e-npc mainargs=t run
@@ -652,20 +653,4 @@ val route = Mux(state === s_idle, grant, state)
   }
 ```
 
-### 中断和异常
-
-**异常**
-
-由 CPU 在执行当前指令时检测到的内部错误或特殊事件触发，为同步事件 
-
-- 非法指令异常
-- 取值访问异常
-- 缺页异常
-
-**中断**
-
-通常来自CPU 外部设备的异步事件
-
-- 外部IO中断，如按下一个键
-- 处理器间中断
 

@@ -270,3 +270,14 @@ Context* __am_irq_handle(Context *c){    // 传参，对应 mov a0, sp
 }
 ```
 
+## 在NPC中添加CSR
+
+### mcycle 
+
+**csrrw**
+
+`CSR = R(rs1); R(rd) = CSR`
+
+**csrrs**
+
+`CSR(s) = CSR | R(rs1), R(rd) = CSR`

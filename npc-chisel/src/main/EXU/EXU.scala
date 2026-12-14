@@ -13,7 +13,9 @@ class ExuOut extends Bundle{
   val redirect        = Output(Bool())
   val redirect_target = Output(UInt(32.W))
   val rd2             = Output(UInt(32.W))
+  val csr_rdata       = Output(UInt(32.W))
   val rd_idx          = Output(UInt(5.W))
+  val csr_addr        = Output(UInt(12.W))
   val pc              = Output(UInt(32.W))
   val inst            = Output(UInt(32.W))
   val is_ebreak       = Output(Bool())
@@ -34,7 +36,8 @@ class EXU extends Module {
 
   val alu_src2 = MuxLookup(io.in.bits.ctrl_signals.exu.alu_src2, io.in.bits.rd2)(Seq(
     Src2Imm -> io.in.bits.imm_ext,
-    Src2Rs2 -> io.in.bits.rd2
+    Src2Rs2 -> io.in.bits.rd2,
+    Src2Csr -> io.in.bits.csr_rdata
   ))
 
   alu.io.a      := alu_src1
@@ -45,7 +48,9 @@ class EXU extends Module {
   io.out.bits.ctrl_signals.wbu := io.in.bits.ctrl_signals.wbu
   io.out.bits.alu_result       := alu.io.result
   io.out.bits.rd2              := io.in.bits.rd2
+  io.out.bits.csr_rdata        := io.in.bits.csr_rdata
   io.out.bits.rd_idx           := io.in.bits.rd_idx
+  io.out.bits.csr_addr         := io.in.bits.csr_addr
   io.out.bits.pc               := io.in.bits.pc
   io.out.bits.inst             := io.in.bits.inst
   io.out.bits.is_ebreak        := io.in.bits.is_ebreak

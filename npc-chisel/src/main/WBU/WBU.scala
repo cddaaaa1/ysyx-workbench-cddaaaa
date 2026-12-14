@@ -1,4 +1,4 @@
-package npc
+ package npc
 
 import chisel3._
 import chisel3.util.{Decoupled, MuxLookup, HasBlackBoxPath}
@@ -29,6 +29,7 @@ class WBU extends Module {
   val io = IO(new Bundle {
     val in  = Flipped(Decoupled(new LsuOut))
     val gpr = Flipped(new gprWriteIO)
+    val csr = Flipped(new csrWriteIO)
     val a0  = Input(UInt(32.W))
   })
 
@@ -40,10 +41,14 @@ class WBU extends Module {
   io.gpr.wdata := MuxLookup(io.in.bits.ctrl_signals.wbu.wb_sel, 0.U(32.W))(Seq(
     WbAlu -> io.in.bits.alu_result,
     WbMem -> io.in.bits.mem_rdata,
-    WbPc4 -> pcPlus4
+    WbPc4 -> pcPlus4,
+    WbCsr -> io.in.bits.csr_rdata
   ))
-  io.gpr.wen   :=
-    commit && io.in.bits.ctrl_signals.wbu.gpr_we && !io.in.bits.rd_idx(4)
+  io.gpr.wen   := commit && io.in.bits.ctrl_signals.wbu.gpr_we && !io.in.bits.rd_idx(4)
+
+  io.csr.waddr := io.in.bits.csr_addr
+  io.csr.wdata := io.in.bits.alu_result
+  io.csr.wen   := commit && io.in.bits.ctrl_signals.wbu.csr_we
 
   val retire = Module(new SimRetire)
   retire.io.clk    := clock

@@ -10,7 +10,9 @@ class LsuOut extends Bundle {
   }
   val alu_result   = Output(UInt(32.W))
   val mem_rdata    = Output(UInt(32.W))
+  val csr_rdata    = Output(UInt(32.W))
   val rd_idx       = Output(UInt(5.W))
+  val csr_addr     = Output(UInt(12.W))
   val pc           = Output(UInt(32.W))
   val inst         = Output(UInt(32.W))
   val is_ebreak    = Output(Bool())
@@ -144,7 +146,9 @@ class LSU extends Module {
   io.out.bits.ctrl_signals.wbu := io.in.bits.ctrl_signals.wbu
   io.out.bits.alu_result       := io.in.bits.alu_result
   io.out.bits.mem_rdata        := Mux(isLoad, rdata, 0.U)
+  io.out.bits.csr_rdata        := io.in.bits.csr_rdata
   io.out.bits.rd_idx           := io.in.bits.rd_idx
+  io.out.bits.csr_addr         := io.in.bits.csr_addr
   io.out.bits.pc               := io.in.bits.pc
   io.out.bits.inst             := io.in.bits.inst
   io.out.bits.is_ebreak        := io.in.bits.is_ebreak

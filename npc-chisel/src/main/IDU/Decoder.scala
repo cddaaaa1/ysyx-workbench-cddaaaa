@@ -45,6 +45,10 @@ object Instructions {
   def SB   = BitPat("b?????????????????000?????0100011")
   def SH   = BitPat("b?????????????????001?????0100011")
   def SW   = BitPat("b?????????????????010?????0100011")
+
+  // mcycle (0xB00) and mcycleh (0xB80), RV32E registers only.
+  def CSRRS = BitPat("b1011?0000000_0????_010_0????_1110011")
+  def CSRR(addr: UInt) = BitPat(addr) ## BitPat("b00000_010_0????_1110011")
 }
 
 class IDUCtrlSignals extends Bundle {
@@ -55,7 +59,7 @@ class EXUCtrlSignals extends Bundle {
   val alu_op   = Output(UInt(4.W))
   val jump_op  = Output(UInt(4.W))
   val alu_src1 = Output(UInt(1.W))
-  val alu_src2 = Output(UInt(1.W))
+  val alu_src2 = Output(UInt(2.W))
 }
 
 class LSUCtrlSignals extends Bundle {
@@ -65,6 +69,7 @@ class LSUCtrlSignals extends Bundle {
 class WBUCtrlSignals extends Bundle {
   val wb_sel = Output(UInt(2.W))
   val gpr_we = Output(Bool())
+  val csr_we = Output(Bool())
 }
 
 class CtrlSignals extends Bundle {
@@ -105,8 +110,9 @@ object ControlCodes {
 
   val Src1Rs1 = 0.U(1.W)
   val Src1Pc  = 1.U(1.W)
-  val Src2Rs2 = 0.U(1.W)
-  val Src2Imm = 1.U(1.W)
+  val Src2Rs2 = 0.U(2.W)
+  val Src2Imm = 1.U(2.W)
+  val Src2Csr = 2.U(2.W)
 
   val LsuNone = 0.U(4.W)
   val LsuLb   = 1.U(4.W)
@@ -121,58 +127,64 @@ object ControlCodes {
   val WbAlu = 0.U(2.W)
   val WbMem = 1.U(2.W)
   val WbPc4 = 2.U(2.W)
+  val WbCsr = 3.U(2.W)
 }
 
 object DECODER {
   import npc.ControlCodes._
   import Instructions._
 
-  // Format:     imm_type alu_op    jump_op   alu_src1 alu_src2 lsu_op   wb_sel gpr_we
+  // Format:     imm_type alu_op    jump_op   alu_src1 alu_src2 lsu_op   wb_sel gpr_we  csr_we
   private val default =
-           List(ImmNone, AluAdd,   NoJump,   Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B)
+           List(ImmNone, AluAdd,   NoJump,   Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B, false.B)
+
+  private val readOnlyCsr = List(ImmNone, AluOr, NoJump, Src1Rs1, Src2Csr, LsuNone, WbCsr, true.B, false.B)
 
   private val map = Array(
-    ADD   -> List(ImmNone, AluAdd,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
-    SUB   -> List(ImmNone, AluSub,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
-    SLL   -> List(ImmNone, AluSll,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
-    SLT   -> List(ImmNone, AluSlt,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
-    SLTU  -> List(ImmNone, AluSltu, NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
-    XOR   -> List(ImmNone, AluXor,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
-    SRL   -> List(ImmNone, AluSrl,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
-    SRA   -> List(ImmNone, AluSra,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
-    OR    -> List(ImmNone, AluOr,   NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
-    AND   -> List(ImmNone, AluAnd,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B),
+    ADD   -> List(ImmNone, AluAdd,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
+    SUB   -> List(ImmNone, AluSub,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
+    SLL   -> List(ImmNone, AluSll,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
+    SLT   -> List(ImmNone, AluSlt,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
+    SLTU  -> List(ImmNone, AluSltu, NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
+    XOR   -> List(ImmNone, AluXor,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
+    SRL   -> List(ImmNone, AluSrl,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
+    SRA   -> List(ImmNone, AluSra,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
+    OR    -> List(ImmNone, AluOr,   NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
+    AND   -> List(ImmNone, AluAnd,  NoJump, Src1Rs1, Src2Rs2, LsuNone, WbAlu, true.B, false.B),
 
-    ADDI  -> List(ImmI, AluAdd,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
-    SLLI  -> List(ImmI, AluSll,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
-    SLTI  -> List(ImmI, AluSlt,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
-    SLTIU -> List(ImmI, AluSltu, NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
-    XORI  -> List(ImmI, AluXor,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
-    SRLI  -> List(ImmI, AluSrl,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
-    SRAI  -> List(ImmI, AluSra,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
-    ORI   -> List(ImmI, AluOr,   NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
-    ANDI  -> List(ImmI, AluAnd,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
+    ADDI  -> List(ImmI, AluAdd,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    SLLI  -> List(ImmI, AluSll,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    SLTI  -> List(ImmI, AluSlt,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    SLTIU -> List(ImmI, AluSltu, NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    XORI  -> List(ImmI, AluXor,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    SRLI  -> List(ImmI, AluSrl,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    SRAI  -> List(ImmI, AluSra,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    ORI   -> List(ImmI, AluOr,   NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    ANDI  -> List(ImmI, AluAnd,  NoJump, Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
 
-    LUI   -> List(ImmU, AluPassB, NoJump,   Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B),
-    AUIPC -> List(ImmU, AluAdd,   NoJump,   Src1Pc,  Src2Imm, LsuNone, WbAlu, true.B),
-    JAL   -> List(ImmJ, AluAdd,   JumpJal,  Src1Pc,  Src2Imm, LsuNone, WbPc4, true.B),
-    JALR  -> List(ImmI, AluAdd,   JumpJalr, Src1Rs1, Src2Imm, LsuNone, WbPc4, true.B),
+    LUI   -> List(ImmU, AluPassB, NoJump,   Src1Rs1, Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    AUIPC -> List(ImmU, AluAdd,   NoJump,   Src1Pc,  Src2Imm, LsuNone, WbAlu, true.B, false.B),
+    JAL   -> List(ImmJ, AluAdd,   JumpJal,  Src1Pc,  Src2Imm, LsuNone, WbPc4, true.B, false.B),
+    JALR  -> List(ImmI, AluAdd,   JumpJalr, Src1Rs1, Src2Imm, LsuNone, WbPc4, true.B, false.B),
 
-    BEQ   -> List(ImmB, AluEq,   JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B),
-    BNE   -> List(ImmB, AluNe,   JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B),
-    BLT   -> List(ImmB, AluSlt,  JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B),
-    BGE   -> List(ImmB, AluGe,   JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B),
-    BLTU  -> List(ImmB, AluSltu, JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B),
-    BGEU  -> List(ImmB, AluGeu,  JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B),
+    BEQ   -> List(ImmB, AluEq,   JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B, false.B),
+    BNE   -> List(ImmB, AluNe,   JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B, false.B),
+    BLT   -> List(ImmB, AluSlt,  JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B, false.B),
+    BGE   -> List(ImmB, AluGe,   JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B, false.B),
+    BLTU  -> List(ImmB, AluSltu, JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B, false.B),
+    BGEU  -> List(ImmB, AluGeu,  JumpBranch, Src1Rs1, Src2Rs2, LsuNone, WbAlu, false.B, false.B),
 
-    LB   -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLb,  WbMem, true.B),
-    LH   -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLh,  WbMem, true.B),
-    LW   -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLw,  WbMem, true.B),
-    LBU  -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLbu, WbMem, true.B),
-    LHU  -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLhu, WbMem, true.B),
-    SB   -> List(ImmS, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuSb,  WbAlu, false.B),
-    SH   -> List(ImmS, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuSh,  WbAlu, false.B),
-    SW   -> List(ImmS, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuSw,  WbAlu, false.B)
+    LB   -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLb,  WbMem, true.B, false.B),
+    LH   -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLh,  WbMem, true.B, false.B),
+    LW   -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLw,  WbMem, true.B, false.B),
+    LBU  -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLbu, WbMem, true.B, false.B),
+    LHU  -> List(ImmI, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuLhu, WbMem, true.B, false.B),
+    SB   -> List(ImmS, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuSb,  WbAlu, false.B, false.B),
+    SH   -> List(ImmS, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuSh,  WbAlu, false.B, false.B),
+    SW   -> List(ImmS, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuSw,  WbAlu, false.B, false.B),
+    CSRRS -> List(ImmNone, AluOr, NoJump, Src1Rs1, Src2Csr, LsuNone, WbCsr, true.B, true.B),
+    CSRR(csrNumber.mvendorid) -> readOnlyCsr,
+    CSRR(csrNumber.marchid)   -> readOnlyCsr
   )
 }
 
@@ -192,4 +204,5 @@ class DECODER extends Module {
   io.signals.lsu.lsu_op   := controlSignals(5)
   io.signals.wbu.wb_sel   := controlSignals(6)
   io.signals.wbu.gpr_we   := controlSignals(7).asBool
+  io.signals.wbu.csr_we   := controlSignals(8).asBool
 }
