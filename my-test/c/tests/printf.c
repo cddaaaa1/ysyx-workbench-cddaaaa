@@ -41,6 +41,10 @@ int main(const char *args) {
   assert(n == sizeof("signed=-7,-123\n") - 1);
 
   char buf[64];
+  n = sprintf(buf, "%llu,%012llu,%llu,%u", 0ULL, 4294967296ULL, 18446744073709551615ULL, 42u);
+  assert(strcmp(buf, "0,004294967296,18446744073709551615,42") == 0);
+  assert(n == strlen(buf));
+
   n = sprintf(buf, "[%02d][%02d][%s][%%]", 7, -7, "ok");
   assert(strcmp(buf, "[07][-7][ok][%]") == 0);
   assert(n == sizeof("[07][-7][ok][%]") - 1);
