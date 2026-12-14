@@ -27,8 +27,6 @@ class IDU extends Module {
   val decoder = Module(new DECODER)
   decoder.io.inst          := io.in.bits.inst
   io.out.bits.ctrl_signals := decoder.io.signals
-  // CSRRS with rs1=x0 only reads the CSR.
-  // io.out.bits.ctrl_signals.wbu.csr_we := decoder.io.signals.wbu.csr_we && (io.in.bits.inst(19, 15) =/= 0.U)
 
   val imm = Module(new IMM)
   imm.io.inst         := io.in.bits.inst

@@ -46,9 +46,9 @@ object Instructions {
   def SH   = BitPat("b?????????????????001?????0100011")
   def SW   = BitPat("b?????????????????010?????0100011")
 
-  // mcycle (0xB00) and mcycleh (0xB80), RV32E registers only.
-  def CSRRS = BitPat("b1011?0000000_0????_010_0????_1110011")
-  def CSRR(addr: UInt) = BitPat(addr) ## BitPat("b00000_010_0????_1110011")
+  def CSRRS = BitPat("b?????????????????010?????1110011")
+  def CSRRW = BitPat("b?????????????????001?????1110011")
+ 
 }
 
 class IDUCtrlSignals extends Bundle {
@@ -95,6 +95,7 @@ object ControlCodes {
   val AluNe    = 12.U(4.W)
   val AluGe    = 13.U(4.W)
   val AluGeu   = 14.U(4.W)
+  val AluPassA = 15.U(4.W)
 
   val ImmNone = 0.U(3.W)
   val ImmI    = 1.U(3.W)
@@ -182,9 +183,9 @@ object DECODER {
     SB   -> List(ImmS, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuSb,  WbAlu, false.B, false.B),
     SH   -> List(ImmS, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuSh,  WbAlu, false.B, false.B),
     SW   -> List(ImmS, AluAdd, NoJump, Src1Rs1, Src2Imm, LsuSw,  WbAlu, false.B, false.B),
-    CSRRS -> List(ImmNone, AluOr, NoJump, Src1Rs1, Src2Csr, LsuNone, WbCsr, true.B, true.B),
-    CSRR(csrNumber.mvendorid) -> readOnlyCsr,
-    CSRR(csrNumber.marchid)   -> readOnlyCsr
+
+    CSRRS -> List(ImmNone, AluOr   , NoJump, Src1Rs1, Src2Csr, LsuNone, WbCsr, true.B, true.B),
+    CSRRW -> List(ImmNone, AluPassA, NoJump, Src1Rs1, Src2Rs2, LsuNone, WbCsr, true.B, true.B),
   )
 }
 

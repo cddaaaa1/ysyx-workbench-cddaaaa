@@ -27,6 +27,7 @@ class ALU extends Module {
     is(AluSll)   { io.result := (io.a << shamt)(31, 0) }
     is(AluSrl)   { io.result := io.a >> shamt }
     is(AluSra)   { io.result := (io.a.asSInt >> shamt).asUInt }
+    is(AluPassA) { io.result := io.a }
     is(AluPassB) { io.result := io.b }
 
     is(AluSlt) {

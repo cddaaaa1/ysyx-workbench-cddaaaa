@@ -8,6 +8,10 @@ object csrNumber {
   val marchid   = "hF12".U(12.W)
   val mcycle    = "hB00".U(12.W)
   val mcycleh   = "hB80".U(12.W)
+  val mcause    = "h342".U(12.W)
+  val mstatus   = "h300".U(12.W)
+  val mepc      = "h341".U(12.W)
+  val mtvec     = "h305".U(12.W)
 }
 
 class csrReadIO extends Bundle{
@@ -32,20 +36,27 @@ class CSR extends Module {
   val mcycle    = RegInit(0.U(64.W))
   val mvendorid = RegInit("h79737978".U(32.W))
   val marchid   = RegInit(26100296.U(32.W))
+  val mcause    = RegInit(0.U(32.W))
+  val mstatus   = RegInit(0.U(32.W))
+  val mepc      = RegInit(0.U(32.W))
+  val mtvec     = RegInit(0.U(32.W))
+
   mcycle := mcycle + 1.U
 
   when(io.write.wen) {
     switch(io.write.waddr) {
       is(csrNumber.mcycle)  { mcycle := Cat(mcycle(63, 32), io.write.wdata) }
       is(csrNumber.mcycleh) { mcycle := Cat(io.write.wdata, mcycle(31, 0)) }
+      is(csrNumber.mepc)    { mepc   := io.write.wdata}
     }
   }
 
   io.read.rdata1 := 0.U
   switch(io.read.raddr1) {
-    is(csrNumber.mvendorid) { io.read.rdata1 := mvendorid} 
-    is(csrNumber.marchid)   { io.read.rdata1 := marchid}
+    is(csrNumber.mvendorid) { io.read.rdata1 := mvendorid     } 
+    is(csrNumber.marchid)   { io.read.rdata1 := marchid       }
     is(csrNumber.mcycle)    { io.read.rdata1 := mcycle(31, 0) }
-    is(csrNumber.mcycleh)   { io.read.rdata1 := mcycle(63, 32) }
+    is(csrNumber.mcycleh)   { io.read.rdata1 := mcycle(63, 32)}
+    is(csrNumber.mepc)      { io.read.rdata1 := mepc          }   
   }
 }
