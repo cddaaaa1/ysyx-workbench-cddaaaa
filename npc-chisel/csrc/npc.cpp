@@ -33,9 +33,16 @@ void ebreak(int code) {
 
 static bool exec_once() {
   while (npc_state.state == NPC_RUNNING) {
-    if (sim_finished() || total_cycles >= MAX_CYCLE) {
-      fprintf(stderr, "NPC stopped before program completion (%s)\n",
-                   sim_finished() ? "simulator finished" : "cycle limit");
+    const bool finished = sim_finished();
+    if (finished || total_cycles >= MAX_CYCLE) {
+      fprintf(stderr, "NPC stopped before program completion: ");
+      if (finished) {
+        fprintf(stderr, "simulator finished\n");
+      } else {
+        fprintf(stderr, "total_cycles=%" PRIu64 " >= MAX_CYCLE=%" PRIu64 "\n",
+                total_cycles, static_cast<uint64_t>(MAX_CYCLE));
+      }
+
       npc_state.state = NPC_ABORT;
       npc_state.halt_pc = npc_state.retire_pc;
       return false;
@@ -78,7 +85,8 @@ static void execute(uint64_t n) {
       _check_wp();
     }
 #ifdef ITRACE
-    if (npc_state.state == NPC_ABORT) iringbuf_dump();
+    bool bad_trap = npc_state.state == NPC_END && npc_state.halt_ret != 0;
+    if (npc_state.state == NPC_ABORT || bad_trap) iringbuf_dump();
 #endif
   }
 }

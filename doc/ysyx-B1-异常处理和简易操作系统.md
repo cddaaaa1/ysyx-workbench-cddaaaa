@@ -301,16 +301,79 @@ eg: `csrr t0, mepc` 伪指令 -> `csrrs t0, mepc, x0`
 
 `CSR(s) = CSR | R(rs1), R(rd) = CSR`
 
-### 在 npc 中实现ecall 
+### 在 npc 中实现 ecall  和 mret 
 
-**同时设置mcause和mepc**
+**架构状态更新：ecall同时设置mcause和mepc**
+
+定义一组trapIO, 在ecall指令是拉高en; 从WBU写回CSR
+
+```scala 
+//NPC.scala
+csr.io.trap  := wbu.io.csr_trap
+
+//CSR.scala
+class csrTrapIO extends Bundle{
+  val en    = Input(Bool()) 
+  val pc    = Input(UInt(32.W))
+  val code  = Input(UInt(32.W))
+}
+
+when(io.trap.en) {
+  mepc   := io.trap.pc
+  mcause := io.trap.code
+}
+```
+
+**PC 重定向**
+
+- ecall 跳转到mtvec中存放的异常入口
+- mret  跳转到mepc中存放的地址
+
+复用之前ExuOut的redirect路径， 修改控制流的指令共用一条重定向路径
+
+jal    ──┐
+jalr   ──┤
+branch ──┼──► redirect ──► IFU
+ecall  ──┤
+mret   ──┘
+
+```scala
+io.out.bits.redirect        := (isMret || isEcall || isJal || isJalr || branchTaken) && io.invalid
+io.out.bits.redirect_target := Mux(isEcall || isMret , io.in.bits.csr_rdata, jump_target)
+```
 
 
+### 测试
 
-**跳转到mtvec中存放的异常入口**
-
-
-
-### 在 npc 中实现 mret
+- `make -C my-test/asm TEST=ecall run MAXCYCLE=10000`
 
 
+## 其他问题
+
+### mret PC 重定向
+
+**Q:** ecall中保存的是自己的mepc, mret如何跳转到mepc + 4  
+**A:**
+1. ecall设置自己的pc到mepc跳转到异常入口__am_asm_trap。
+2. 跳转到异常入口__am_asm_trap 
+3. 保存上下文到栈上，包括mepc
+4. 异常处理程序根据事件码将栈上的mepc + 4 [关键]
+5. 执行事件处理函数如simple_trap, schdule 
+6. 异常处理结束，将站上的上下文恢复到寄存器 
+7. 此时mret获取的mecp已经更新
+
+### my-test/ecall_mret.s 报错
+
+`make -C my-test/asm TEST=ecall run`
+ 
+**报错**: NPC stopped before program completion
+**分析**: `my-test/asm` 因为多用于波形分析，设定了默认的MAXCYCLE; 
+**改动**：完善`NPC.cpp`报错total_cycles=128 >= MAX_CYCLE=128; 增大默认MAXCYCLE
+
+
+### 异常处理时机
+
+**异常处理时，应该在哪个阶段更新架构状态、重定向 PC？**
+
+当前多周期 NPC 沿用其他指令的处理方式，由 EXU 生成 PC 重定向信号，WBU 控制 CSR 写回。执行 `ecall` 时，PC、`mepc` 和 `mcause` 在同一个时钟上升沿更新。
+升级为流水线后，需要结合 CSR 数据相关、流水线冲刷和精确异常，重新考虑并调整两者的处理时机。详见[异常处理时机](other/异常处理时机.md)。

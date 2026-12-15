@@ -1,6 +1,6 @@
 TEST ?= prog_sb
 CROSS_COMPILE ?= riscv64-linux-gnu-
-MAXCYCLE ?= 128
+MAXCYCLE ?= 1000
 IMAGE := build/$(TEST)
 VCD ?= $(abspath $(IMAGE).vcd)
 
