@@ -347,6 +347,9 @@ io.out.bits.redirect_target := Mux(isEcall || isMret , io.in.bits.csr_rdata, jum
 
 - `make -C my-test/asm TEST=ecall run MAXCYCLE=10000`
 
+**am-kernal**
+- `make -C am-kernels/tests/am-tests/ mainargs=i ARCH=riscv32e-npc run` 
+- yield-os: `make -C am-kernels/kernels/yield-os ARCH=riscv32e-npc run`
 
 ## 其他问题
 
@@ -369,7 +372,6 @@ io.out.bits.redirect_target := Mux(isEcall || isMret , io.in.bits.csr_rdata, jum
 **报错**: NPC stopped before program completion
 **分析**: `my-test/asm` 因为多用于波形分析，设定了默认的MAXCYCLE; 
 **改动**：完善`NPC.cpp`报错total_cycles=128 >= MAX_CYCLE=128; 增大默认MAXCYCLE
-
 
 ### 异常处理时机
 
