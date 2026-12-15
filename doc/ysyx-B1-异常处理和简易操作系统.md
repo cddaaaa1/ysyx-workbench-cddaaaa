@@ -222,6 +222,16 @@ typedef union {
 } PCB;
 ```
 
+**schdule**
+
+```cpp 
+static Context *schedule(Event ev, Context *prev) {
+  current->cp = prev;                                 // 保存A的上下文
+  current = (current == &pcb[0] ? &pcb[1] : &pcb[0]); // 切换到B
+  return current->cp;                                 // 返回B的上下文
+}
+```
+
 **kernel context 内核上下文**
 
 创建线程的初始上下文
@@ -234,23 +244,26 @@ Context *kcontext(Area kstack, void (*entry)(void *), void *arg) {
   c->gpr[10] = (uintptr_t)arg;                                // 通过 a0（x10）向 entry 传入第一个参数
   return c; 
 }
+
 ```
-```
+高地址
++---------------+ <---- kstack.end = &pcb[0] + 1
 |               |
-+---------------+ <---- kstack.end
+|    Context    |       80 B
 |               |
-|    context    |
-|               |
-+---------------+ <--+
++---------------+ <--+  kstack.end - sizeof(Context)
+|       ↓       |    |
 |               |    |
-|               |    |
+|   可用栈空间   |    |
 |               |    |
 |               |    |
 +---------------+    |
-|       cp      | ---+
-+---------------+ <---- kstack.start
-|               |
+|      cp       | ---+  4 B
++---------------+ <---- kstack.start = pcb[0].stack
+低地址
 ```
+
+****
 
 **内核线程的参数**
 
@@ -287,6 +300,7 @@ mtvec
 - WLRL：软件只写合法编码
 - WARL：软件可写任意编码，硬件保证读回合法编码。mepc 是WARL，，mepc[1:0] 必须恒为 00
 
+
 ### csr 指令
 
 **csrrw**
@@ -300,6 +314,7 @@ eg: `csrw mepc, t0` 伪指令 -> `csrrw x0, mepc, t0`
 eg: `csrr t0, mepc` 伪指令 -> `csrrs t0, mepc, x0`
 
 `CSR(s) = CSR | R(rs1), R(rd) = CSR`
+
 
 ### 在 npc 中实现 ecall  和 mret 
 
@@ -350,6 +365,60 @@ io.out.bits.redirect_target := Mux(isEcall || isMret , io.in.bits.csr_rdata, jum
 **am-kernal**
 - `make -C am-kernels/tests/am-tests/ mainargs=i ARCH=riscv32e-npc run` 
 - yield-os: `make -C am-kernels/kernels/yield-os ARCH=riscv32e-npc run`
+
+
+## RT-thread 
+
+**整体层次关系**
+┌─────────────────────────────────────────────┐
+│                 应用程序                     │
+│          Shell  Hello  其他应用              │
+├─────────────────────────────────────────────┤
+│                 RT-Thread                   │
+│     线程管理、调度、内存管理、设备管理         │
+├─────────────────────────────────────────────┤
+│           BSP (abstract-machine)            │
+│          将 RT-Thread 接口适配到 AM          │
+├─────────────────────────────────────────────┤
+│              Abstract Machine               │
+│          TRM、IOE、CTE、VME、MPE             │
+├──────────────────────┬──────────────────────┤
+│         NEMU         │         NPC          │
+│      C语言模拟器      │      RTL处理器        │
+│                      │                      │
+│      模拟指令执行      │      电路执行指令    │
+└──────────────────────┴──────────────────────┘
+
+**yield-os 对比 RT-Thread**
+
+| 功能           | yield-os                | RT-Thread                  |
+|----------------|-------------------------|----------------------------|
+| 线程控制块     | PCB                     | struct rt_thread           |
+| 上下文指针     | pcb->cp                 | thread->sp                 |
+| 创建初始上下文  | kcontext()              | rt_hw_stack_init()         |
+| 调度策略       | A、B 交替               | 根据优先级、就绪状态等选择    |
+| 调度函数       | schedule()              | rt_schedule()              |
+| 首次启动线程   | yield() 配合 schedule() | rt_hw_context_switch_to()  |
+| 线程之间切换   | yield() 配合 schedule() | rt_hw_context_switch()     |
+| 底层上下文机制 | AM 的 CTE               | AM 的 CTE                  |
+
+**BSP Board Support Package**
+
+将RT-Thread 所用的接口：`rt_hw_stack_init` 适配到AM 所提供的创建上下文的函数
+
+| 功能 | RT-Thread 接口 | AM 接口 |
+|---|---|---|
+| 创建上下文 | rt_hw_stack_init() | kcontext() | 
+| 首次启动线程 | rt_hw_context_switch_to() | yield() | 
+| 线程切换 | rt_hw_context_switch() | yield() | 
+
+### RT-thread 测试
+
+```
+cd ../rt-thread-am/bsp/abstract-machine
+make ARCH=riscv32e-nemu run
+make ARCH=riscv32e-npc  run 
+```
 
 ## 其他问题
 
