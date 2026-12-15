@@ -1,4 +1,5 @@
 #include <klib.h>
+#include <limits.h>
 
 int main(const char *args) {
   (void)args;
@@ -41,6 +42,18 @@ int main(const char *args) {
   assert(n == sizeof("signed=-7,-123\n") - 1);
 
   char buf[64];
+  n = sprintf(buf, "%ld,%05ld,%4ld,%d", 0L, -7L, 42L, 9);
+  assert(strcmp(buf, "0,-0007,  42,9") == 0);
+  assert(n == strlen(buf));
+
+  n = sprintf(buf, "%ld,%ld", LONG_MIN, LONG_MAX);
+  if (sizeof(long) == 4) {
+    assert(strcmp(buf, "-2147483648,2147483647") == 0);
+  } else {
+    assert(strcmp(buf, "-9223372036854775808,9223372036854775807") == 0);
+  }
+  assert(n == strlen(buf));
+
   n = sprintf(buf, "%llu,%012llu,%llu,%u", 0ULL, 4294967296ULL, 18446744073709551615ULL, 42u);
   assert(strcmp(buf, "0,004294967296,18446744073709551615,42") == 0);
   assert(n == strlen(buf));
