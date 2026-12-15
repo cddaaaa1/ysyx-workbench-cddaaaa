@@ -27,18 +27,16 @@ __EXPORT void difftest_memcpy(paddr_t addr, void *buf, size_t n, bool direction)
 }
 
 __EXPORT void difftest_regcpy(void *dut, bool direction) {
-  CPU_state *dut_state = (CPU_state *)dut;
-  if (direction == DIFFTEST_TO_REF) {
-    for(int i=0; i<32; i++) {
-      cpu.gpr[i] = dut_state->gpr[i];
-    }
-    cpu.pc = dut_state->pc;
-  } else {
-    for(int i=0; i<32; i++) {
-      dut_state->gpr[i] = cpu.gpr[i];
-    }  
-    dut_state->pc = cpu.pc;
-  }
+  CPU_state *src = direction == DIFFTEST_TO_REF ? dut : &cpu;
+  CPU_state *dst = direction == DIFFTEST_TO_REF ? &cpu : dut;
+  memcpy(dst->gpr, src->gpr, sizeof(cpu.gpr));
+#ifdef CONFIG_ISA_riscv
+  dst->mepc = src->mepc;
+  dst->mcause = src->mcause;
+  dst->mtvec = src->mtvec;
+  dst->mstatus = src->mstatus;
+#endif
+  dst->pc = src->pc;
 }
 
 __EXPORT void difftest_exec(uint64_t n) {

@@ -365,7 +365,7 @@ io.out.bits.redirect_target := Mux(isEcall || isMret , io.in.bits.csr_rdata, jum
 **am-kernal**
 - `make -C am-kernels/tests/am-tests/ mainargs=i ARCH=riscv32e-npc run` 
 - yield-os: `make -C am-kernels/kernels/yield-os ARCH=riscv32e-npc run`
-
+- DIFFTEST 失败: NEMU不支持UART和CLINT地址访存
 
 ## RT-thread 
 
@@ -448,3 +448,11 @@ make ARCH=riscv32e-npc  run
 
 当前多周期 NPC 沿用其他指令的处理方式，由 EXU 生成 PC 重定向信号，WBU 控制 CSR 写回。执行 `ecall` 时，PC、`mepc` 和 `mcause` 在同一个时钟上升沿更新。
 升级为流水线后，需要结合 CSR 数据相关、流水线冲刷和精确异常，重新考虑并调整两者的处理时机。详见[异常处理时机](other/异常处理时机.md)。
+
+### 添加csr后difftest失败
+
+**现象**　NEMU 取指超内存范围。
+**原因**　NEMU `CPUState` 添加CSR后，NPC未及时同步；同时两侧的GPR数量不一致
+**解决**　`nemu/src/cpu/difftest/ref.c`中`difftest_regcpy`改为memcpy, 而不是写死32寄存器; 同时NPC `CPUState` 中添加CSR
+
+**difftest 比较csr**: `difftest_checkregs()`中添加`check_csr()`

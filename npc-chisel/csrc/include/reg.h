@@ -3,7 +3,8 @@
 #include <stdint.h>
 
 struct CPUState {
-  uint32_t gpr[32];
+  uint32_t gpr[16];
+  uint32_t mepc, mcause, mtvec, mstatus;
   uint32_t pc;
 };
 

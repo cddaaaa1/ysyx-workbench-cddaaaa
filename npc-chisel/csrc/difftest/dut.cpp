@@ -12,6 +12,14 @@ void (*ref_difftest_memcpy)(paddr_t addr, void *buf, size_t n, bool direction) =
 void (*ref_difftest_regcpy)(void *, bool) = NULL;
 void (*ref_difftest_exec)(uint64_t n) = NULL;
 
+static void read_dut_regs() {
+  const size_t count = sizeof(cpu_state.gpr) / sizeof(cpu_state.gpr[0]);
+  for (size_t i = 0; i < count; i++) {
+    sim_read_gpr(i, cpu_state.gpr[i]);
+  }
+  sim_read_csrs(cpu_state);
+}
+
 void init_difftest(const char *ref_so_file, long img_size, int port) {
   assert(ref_so_file != NULL);
 
@@ -36,11 +44,16 @@ void init_difftest(const char *ref_so_file, long img_size, int port) {
   ref_difftest_init(port);
   ref_difftest_memcpy(PMEM_BASE, guest_to_host(PMEM_BASE), img_size, DIFFTEST_TO_REF);
 
-  for (int i = 0; i < 32; i++) {
-    sim_read_gpr(i, cpu_state.gpr[i]);
-  }
+  read_dut_regs();
   sim_read_pc(cpu_state.pc);
   ref_difftest_regcpy(&cpu_state, DIFFTEST_TO_REF);
+}
+
+static bool check_csr(const char *name, uint32_t ref, uint32_t dut, vaddr_t pc) {
+  if (ref == dut) return true;
+  printf(ANSI_FMT("[difftest] %s is different at pc = 0x%08x, ref = 0x%08x, dut = 0x%08x", ANSI_FG_YELLOW) "\n",
+         name, pc, ref, dut);
+  return false;
 }
 
 static bool difftest_checkregs(CPUState *ref_r, vaddr_t pc) {
@@ -57,7 +70,10 @@ static bool difftest_checkregs(CPUState *ref_r, vaddr_t pc) {
       return false;
     }
   }
-  return true;
+  return check_csr("mepc", ref_r->mepc, cpu_state.mepc, pc) &&
+         check_csr("mtvec", ref_r->mtvec, cpu_state.mtvec, pc) &&
+         check_csr("mcause", ref_r->mcause, cpu_state.mcause, pc) &&
+         check_csr("mstatus", ref_r->mstatus, cpu_state.mstatus, pc);
 }
 
 static void checkregs(CPUState *ref, vaddr_t pc) {
@@ -73,13 +89,11 @@ void difftest_step(vaddr_t pc, vaddr_t npc) {
   //TODO: skip_dut_nr_instr
   //TODO: is_skip_ref
 
-  for (int i = 0; i < 32; i++) {
-    sim_read_gpr(i, cpu_state.gpr[i]);
-  }
+  read_dut_regs();
   cpu_state.pc = npc;
 
   ref_difftest_exec(1);
   ref_difftest_regcpy(&ref_r, DIFFTEST_TO_DUT);
   checkregs(&ref_r, pc);
 }
-#endif 
+#endif
