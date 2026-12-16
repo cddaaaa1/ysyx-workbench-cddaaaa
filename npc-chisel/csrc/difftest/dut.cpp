@@ -12,6 +12,8 @@ void (*ref_difftest_memcpy)(paddr_t addr, void *buf, size_t n, bool direction) =
 void (*ref_difftest_regcpy)(void *, bool) = NULL;
 void (*ref_difftest_exec)(uint64_t n) = NULL;
 
+bool is_skip_ref = false;
+
 static void read_dut_regs() {
   const size_t count = sizeof(cpu_state.gpr) / sizeof(cpu_state.gpr[0]);
   for (size_t i = 0; i < count; i++) {
@@ -87,10 +89,15 @@ static void checkregs(CPUState *ref, vaddr_t pc) {
 void difftest_step(vaddr_t pc, vaddr_t npc) {
   CPUState ref_r;
   //TODO: skip_dut_nr_instr
-  //TODO: is_skip_ref
 
   read_dut_regs();
   cpu_state.pc = npc;
+
+  if (is_skip_ref) {
+    ref_difftest_regcpy(&cpu_state, DIFFTEST_TO_REF);
+    is_skip_ref = false;
+    return;
+  }
 
   ref_difftest_exec(1);
   ref_difftest_regcpy(&ref_r, DIFFTEST_TO_DUT);

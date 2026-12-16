@@ -18,6 +18,7 @@ class LsuOut extends Bundle {
   val is_ebreak    = Output(Bool())
   val is_ecall     = Output(Bool())
   val is_mret      = Output(Bool())
+  val is_mmio      = Output(Bool())
 }
 
 class LSU extends Module {
@@ -156,4 +157,7 @@ class LSU extends Module {
   io.out.bits.is_ebreak        := io.in.bits.is_ebreak
   io.out.bits.is_ecall         := io.in.bits.is_ecall
   io.out.bits.is_mret          := io.in.bits.is_mret
+  io.out.bits.is_mmio          := (isLoad  && io.dmem.araddr === "h2000_0000".U) ||
+                                  (isLoad  && io.dmem.araddr === "h2000_0004".U) ||
+                                  (isStore && io.dmem.awaddr === "h1000_0000".U)
 }

@@ -20,10 +20,13 @@ static bool g_print_step = false;
 static uint64_t total_cycles = 0;
 static uint64_t total_instructions = 0;
 
-void sim_retire(int pc, int inst) {
+void sim_retire(int pc, int inst, svBit is_mmio) {
   npc_state.retire_pc = uint32_t(pc);
   npc_state.retire_inst = uint32_t(inst);
   npc_state.retired = true;
+#ifdef DIFFTEST
+  is_skip_ref = is_mmio;
+#endif
 }
 
 void ebreak(int code) {
