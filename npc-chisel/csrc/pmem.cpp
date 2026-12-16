@@ -50,6 +50,10 @@ void flash_load(const char *path)
   printf("[flash] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, FLASH_BASE);
 }
 
+void mrom_read(int32_t, int32_t *data) {
+  *data = 0x00100073;  // ebreak
+}
+
 static int addr_valid(uint32_t addr)
 {
   if (addr - PMEM_BASE >= PMEM_SIZE){

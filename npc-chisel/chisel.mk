@@ -1,5 +1,5 @@
 CHISEL_SRCS := $(shell find $(NPC_HOME)/src/main \( -type d -o -name '*.scala' -o -name '*.sv' \))
-NPC_VSRCS := $(abspath $(addprefix $(NPC_HOME)/build/rtl/,$(file <$(NPC_HOME)/build/rtl/filelist.f)))
+NPC_VSRCS = $(abspath $(addprefix $(NPC_HOME)/build/rtl/,$(file <$(NPC_HOME)/build/rtl/filelist.f)))
 
 test:
 	mill -i test
@@ -10,12 +10,12 @@ $(NPC_HOME)/build/rtl/filelist.f: $(CHISEL_SRCS) $(NPC_HOME)/build.mill $(NPC_HO
                                  $(if $(filter-out $(wildcard $(NPC_VSRCS)),$(NPC_VSRCS)),FORCE)
 	$(call git_commit, "generate verilog")
 	@mkdir -p $(@D)
-	mill -i runMain Elaborate --target-dir $(@D)
+	RESET_PC=$(RESET_PC) mill -i runMain Elaborate --target-dir $(@D)
 	@test -s $@
 	@touch $@
 
 help:
-	mill -i runMain Elaborate --help
+	RESET_PC=$(RESET_PC) mill -i runMain Elaborate --help
 
 reformat:
 	mill -i __.reformat

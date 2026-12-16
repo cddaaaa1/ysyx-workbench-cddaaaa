@@ -5,9 +5,9 @@ import chisel3.util.{Enum, MuxCase, MuxLookup, is, switch}
 
 class Arbiter extends Module {
   val io = IO(new Bundle {
-    val ifu = new AXI4Lite
-    val lsu = new AXI4Lite
-    val downstream = Flipped(new AXI4Lite)
+    val ifu = new AXI4Slave
+    val lsu = new AXI4Slave
+    val master = new AXI4Master
   })
 
   val s_idle :: s_ifu_read :: s_lsu_read :: s_lsu_write :: Nil = Enum(4)
@@ -28,11 +28,11 @@ class Arbiter extends Module {
 
   io.ifu.setSlaveDefaults()
   io.lsu.setSlaveDefaults()
-  io.downstream.setMasterDefaults()
+  io.master.setMasterDefaults()
 
   switch(state) {
-    is(s_ifu_read)  { AXI4LiteConnect.connectRead(io.ifu, io.downstream) }
-    is(s_lsu_read)  { AXI4LiteConnect.connectRead(io.lsu, io.downstream) }
-    is(s_lsu_write) { AXI4LiteConnect.connectWrite(io.lsu, io.downstream)}
+    is(s_ifu_read)  { AXI4Connect.connectRead(io.master, io.ifu) }
+    is(s_lsu_read)  { AXI4Connect.connectRead(io.master, io.lsu) }
+    is(s_lsu_write) { AXI4Connect.connectWrite(io.master, io.lsu) }
   }
 }

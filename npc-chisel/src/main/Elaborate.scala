@@ -1,4 +1,5 @@
 object Elaborate extends App {
+  val resetPc = java.lang.Long.decode(sys.env("RESET_PC")).longValue()
   val firtoolOptions = Array(
     "--default-layer-specialization=enable",
     "--verification-flavor=immediate",
@@ -10,5 +11,5 @@ object Elaborate extends App {
       "locationInfoStyle=wrapInAtSquareBracket"
     ).reduce(_ + "," + _)
   )
-  circt.stage.ChiselStage.emitSystemVerilogFile(new npc.TOP(), args, firtoolOptions)
+  circt.stage.ChiselStage.emitSystemVerilogFile(new npc.TOP(resetPc), args, firtoolOptions)
 }

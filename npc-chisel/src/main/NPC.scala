@@ -2,13 +2,16 @@ package npc
 
 import chisel3._
 
-class NPC extends Module {
+class ysyx_22040000(resetPc: Long) extends Module {
   val io = IO(new Bundle {
-    val imem = Flipped(new AXI4Lite)
-    val dmem = Flipped(new AXI4Lite)
+    val interrupt = Input(Bool())
+    val master    = new AXI4Master
+    val slave     = new AXI4Slave
   })
 
-  val ifu = Module(new IFU)
+  dontTouch(io)
+
+  val ifu = Module(new IFU(resetPc))
   val idu = Module(new IDU)
   val exu = Module(new EXU)
   val lsu = Module(new LSU)
@@ -16,8 +19,11 @@ class NPC extends Module {
   val gpr = Module(new GPR)
   val csr = Module(new CSR)
 
-  io.imem <> ifu.io.imem
-  io.dmem <> lsu.io.dmem
+  val arbiter = Module(new Arbiter)
+  arbiter.io.ifu <> ifu.io.imem
+  arbiter.io.lsu <> lsu.io.dmem
+  io.master <> arbiter.io.master
+  io.slave.setSlaveDefaults()
 
   idu.io.gpr :<>= gpr.io.read
   idu.io.csr :<>= csr.io.read

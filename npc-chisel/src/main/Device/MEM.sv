@@ -3,32 +3,47 @@ module MEM (
   input  wire        rst,
 
   // AR
+  input  wire [1:0]  arburst,
+  input  wire [2:0]  arsize,
+  input  wire [7:0]  arlen,
+  input  wire [3:0]  arid,
   input  wire [31:0] araddr,
   input  wire        arvalid,
   output wire        arready,
 
   // R
+  output wire        rlast,
+  output wire [3:0]  rid,
   output reg  [31:0] rdata,
   output wire [1:0]  rresp,
   output wire        rvalid,
   input  wire        rready,
 
   // AW
+  input  wire [1:0]  awburst,
+  input  wire [2:0]  awsize,
+  input  wire [7:0]  awlen,
+  input  wire [3:0]  awid,
   input  wire [31:0] awaddr,
   input  wire        awvalid,
   output wire        awready,
 
   // W
+  input  wire        wlast,
   input  wire [31:0] wdata,
   input  wire [3:0]  wstrb,
   input  wire        wvalid,
   output wire        wready,
 
   // B
+  output wire [3:0]  bid,
   output wire [1:0]  bresp,
   output wire        bvalid,
   input  wire        bready
 );
+  assign rid   = 4'd0;
+  assign bid   = 4'd0;
+  assign rlast = rvalid;
 `ifndef SYNTHESIS
   import "DPI-C" function int unsigned pmem_read(input int unsigned raddr);
   import "DPI-C" function void pmem_write(input int unsigned waddr, input int unsigned wdata, input byte wmask);

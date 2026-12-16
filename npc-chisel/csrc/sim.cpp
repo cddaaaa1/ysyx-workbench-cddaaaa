@@ -1,5 +1,14 @@
+#ifdef YSYXSOC
+#include "VysyxSoCFull.h"
+#include "VysyxSoCFull___024root.h"
+using SimTop = VysyxSoCFull;
+#define CPU_SIGNAL(name) top__DOT__asic__DOT__cpu__DOT__cpu__DOT__##name
+#else
 #include "VTOP.h"
 #include "VTOP___024root.h"
+using SimTop = VTOP;
+#define CPU_SIGNAL(name) top__DOT__npc__DOT__##name
+#endif
 #include "verilated.h"
 #include "verilated_vcd_c.h"
 #include "include/npc.h"
@@ -10,10 +19,10 @@
 
 static VerilatedContext *contextp = NULL;
 static VerilatedVcdC *tfp = NULL;
-static VTOP *top = NULL;
+static SimTop *top = NULL;
 
 static const auto &gpr_file() {
-  return top->rootp->top__DOT__npc__DOT__gpr__DOT__rf_ext__DOT__Memory;
+  return top->rootp->CPU_SIGNAL(gpr__DOT__rf_ext__DOT__Memory);
 }
 
 int sim_gpr_count() {
@@ -30,16 +39,16 @@ bool sim_read_gpr(int index, uint32_t &value) {
 
 bool sim_read_pc(uint32_t &value) {
   if (!top) return false;
-  value = top->rootp->top__DOT__npc__DOT__ifu__DOT__pcReg;
+  value = top->rootp->CPU_SIGNAL(ifu__DOT__pcReg);
   return true;
 }
 
 void sim_read_csrs(CPUState &state) {
   const auto &rtl = *top->rootp;
-  state.mepc = rtl.top__DOT__npc__DOT__csr__DOT__mepc;
-  state.mcause = rtl.top__DOT__npc__DOT__csr__DOT__mcause;
-  state.mtvec = rtl.top__DOT__npc__DOT__csr__DOT__mtvec;
-  state.mstatus = rtl.top__DOT__npc__DOT__csr__DOT__mstatus;
+  state.mepc = rtl.CPU_SIGNAL(csr__DOT__mepc);
+  state.mcause = rtl.CPU_SIGNAL(csr__DOT__mcause);
+  state.mtvec = rtl.CPU_SIGNAL(csr__DOT__mtvec);
+  state.mstatus = rtl.CPU_SIGNAL(csr__DOT__mstatus);
 }
 
 static void eval_and_dump() {
@@ -66,7 +75,7 @@ void sim_reset(int cycles) {
 void sim_init(int argc, char *argv[]) {
   contextp = new VerilatedContext;
   contextp->commandArgs(argc, argv);
-  top = new VTOP{contextp};
+  top = new SimTop{contextp};
 #ifdef TRACE_ON
   tfp = new VerilatedVcdC;
   contextp->traceEverOn(true);

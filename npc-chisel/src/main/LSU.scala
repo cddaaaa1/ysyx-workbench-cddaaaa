@@ -25,7 +25,7 @@ class LSU extends Module {
   val io = IO(new Bundle {
     val in  = Flipped(Decoupled(new ExuOut))
     val out = Decoupled(new LsuOut)
-    val dmem = Flipped(new AXI4Lite)
+    val dmem = new AXI4Master
   })
 
   val byteOffset = io.in.bits.alu_result(1, 0)
@@ -112,6 +112,7 @@ class LSU extends Module {
   val reqEnabled  = RegInit(false.B)
   reqEnabled     := true.B 
 
+  io.dmem.setMasterDefaults()
   io.dmem.araddr  := io.in.bits.alu_result
   io.dmem.arvalid := read_state === s_req && io.in.valid && isLoad && !reset.asBool && reqEnabled
   io.dmem.rready  := read_state === s_wait_resp && io.out.ready && !reset.asBool

@@ -5,20 +5,35 @@ SIM  ?= verilator
 ARCH ?= minirv-npc
 
 NPC_HOME := $(CURDIR)
+SOC_HOME ?= $(abspath $(NPC_HOME)/../ysyxSoC)
+
 -include $(NPC_HOME)/config.mk
 
-ifeq ($(filter minirv-npc riscv32e-npc,$(ARCH)),)
-$(error ARCH must be minirv-npc or riscv32e-npc; got "$(ARCH)")
+ifneq ($(filter $(ARCH),minirv-npc riscv32e-npc),)
+	TOPNAME := TOP
+	RESET_PC := 0x80000000
+else ifneq ($(filter $(ARCH),minirv-ysyxsoc riscv32e-ysyxsoc),)
+	TOPNAME   := ysyxSoCFull
+	RESET_PC  := 0x20000000
+	PERIP_DIR := $(SOC_HOME)/perip
+	CDEFINES  := -DYSYXSOC
+	SOC_VSRCS := $(sort $(shell find "$(PERIP_DIR)" -type f \( -name '*.v' -o -name '*.sv' \))) $(SOC_HOME)/build/ysyxSoCFull.v
+	INC_FLAGS := -I$(PERIP_DIR)/spi/rtl -I$(PERIP_DIR)/uart16550/rtl
+else
+	$(error "$(ARCH)" not available)
 endif
+
+SIM_VSRC = $(NPC_VSRCS) $(SOC_VSRCS)
+
 ifneq ($(SIM),verilator)
 $(error SIM must be verilator; got "$(SIM)")
 endif
 
-TOPNAME := TOP
 IMG ?= $(abspath $(NPC_HOME)/../am-kernels/tests/cpu-tests/build/dummy-minirv-npc.bin)
 VCD ?= dump.vcd
 SIM_BIN := $(NPC_HOME)/build/sim/sim-$(TOPNAME)
 CSRC_DIR := $(NPC_HOME)/csrc
+PERIP_DIR    := $(NPC_HOME)/../ysyxSoC/perip
 
 SIM_CSRC := $(wildcard $(CSRC_DIR)/*.cpp) $(wildcard $(CSRC_DIR)/monitor/*.cpp) $(wildcard $(CSRC_DIR)/monitor/sdb/*.cpp)
 SIM_CSRC += $(CSRC_DIR)/monitor/sdb/watchpoint.c
@@ -29,6 +44,7 @@ NPC_ARGS ?= $(if $(filter 1,$(BATCH)),-b) --log=$(NPC_HOME)/build/sim/npc-log.tx
 VERILATOR_CFLAGS  := -MMD -O3 --x-assign fast --x-initial fast --noassert --trace
 VERILATOR_CFLAGS  += --build -j $(shell nproc) -cc --exe --top-module $(TOPNAME) --l2-name top
 VERILATOR_CFLAGS  += --timescale 1ns/1ns --no-timing -Wno-fatal --autoflush
+VERILATOR_CFLAGS  += $(INC_FLAGS)
 
 ifneq ($(WAVE),)
 CDEFINES += -DTRACE_ON
@@ -52,6 +68,9 @@ CDEFINES += -DMTRACE
 endif
 
 ifeq ($(DIFFTEST),1)
+ifeq ($(TOPNAME),ysyxSoCFull)
+$(error SoC DiffTest initialization is not implemented; use DIFFTEST=0)
+endif
 CDEFINES += -DDIFFTEST
 SIM_CSRC += $(CSRC_DIR)/difftest/dut.cpp
 LDFLAGS += -ldl
@@ -73,7 +92,7 @@ $(SIM_BIN): $(NPC_HOME)/build/rtl/filelist.f $(wildcard $(NPC_VSRCS)) $(SIM_CSRC
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	$(RM) -r $(NPC_HOME)/build/sim/obj_dir
 	$(VERILATOR) $(VERILATOR_CFLAGS) --Mdir $(NPC_HOME)/build/sim/obj_dir -o $(SIM_BIN) \
-		-F $(NPC_HOME)/build/rtl/filelist.f $(SIM_CSRC) \
+		$(SIM_VSRC) $(SIM_CSRC) \
 		-CFLAGS "-I$(CSRC_DIR) $(CDEFINES) $(CXXFLAGS)" \
 		$(if $(strip $(LDFLAGS)),-LDFLAGS "$(LDFLAGS)")
 
@@ -95,7 +114,8 @@ wave:
 	gtkwave "$(VCD)" &
 
 lint: verilog
-	$(VERILATOR) --lint-only --top-module $(TOPNAME) --l2-name top -F $(NPC_HOME)/build/rtl/filelist.f
+	$(VERILATOR) --lint-only --top-module $(TOPNAME) --l2-name top \
+		--timescale 1ns/1ns --no-timing -Wno-fatal $(INC_FLAGS) $(SIM_VSRC)
 
 clean:
 	$(RM) -r $(NPC_HOME)/build
