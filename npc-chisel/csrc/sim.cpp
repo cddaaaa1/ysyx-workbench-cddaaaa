@@ -34,7 +34,6 @@ bool sim_read_pc(uint32_t &value) {
   return true;
 }
 
-#ifdef DIFFTEST
 void sim_read_csrs(CPUState &state) {
   const auto &rtl = *top->rootp;
   state.mepc = rtl.top__DOT__npc__DOT__csr__DOT__mepc;
@@ -42,7 +41,6 @@ void sim_read_csrs(CPUState &state) {
   state.mtvec = rtl.top__DOT__npc__DOT__csr__DOT__mtvec;
   state.mstatus = rtl.top__DOT__npc__DOT__csr__DOT__mstatus;
 }
-#endif
 
 static void eval_and_dump() {
   top->eval();

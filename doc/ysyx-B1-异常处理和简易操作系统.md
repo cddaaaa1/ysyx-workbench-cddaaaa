@@ -420,7 +420,9 @@ make ARCH=riscv32e-nemu run
 make ARCH=riscv32e-npc  run 
 ```
 
+
 ## 其他问题
+
 
 ### mret PC 重定向
 
@@ -434,6 +436,7 @@ make ARCH=riscv32e-npc  run
 6. 异常处理结束，将站上的上下文恢复到寄存器 
 7. 此时mret获取的mecp已经更新
 
+
 ### my-test/ecall_mret.s 报错
 
 `make -C my-test/asm TEST=ecall run`
@@ -441,6 +444,7 @@ make ARCH=riscv32e-npc  run
 **报错**: NPC stopped before program completion
 **分析**: `my-test/asm` 因为多用于波形分析，设定了默认的MAXCYCLE; 
 **改动**：完善`NPC.cpp`报错total_cycles=128 >= MAX_CYCLE=128; 增大默认MAXCYCLE
+
 
 ### 异常处理时机
 
@@ -455,4 +459,9 @@ make ARCH=riscv32e-npc  run
 **原因**　NEMU `CPUState` 添加CSR后，NPC未及时同步；同时两侧的GPR数量不一致
 **解决**　`nemu/src/cpu/difftest/ref.c`中`difftest_regcpy`改为memcpy, 而不是写死32寄存器; 同时NPC `CPUState` 中添加CSR
 
-**difftest 比较csr**: `difftest_checkregs()`中添加`check_csr()`
+**difftest 比较csr**: `difftest_checkregs()`中添加`check_csr()` 
+
+### DIFFTEST 跳过MMIO访存
+
+**问题** NEMU不支持MMIO地址的访存，包括UART,CLINT; 导致报访存越界
+**解决** 1. LSU识别MMIO访存并在WBU通过Simretire传递给cpp侧 2.difftest_step内检查is_skip_ref跳过REF执行并同步寄存器
