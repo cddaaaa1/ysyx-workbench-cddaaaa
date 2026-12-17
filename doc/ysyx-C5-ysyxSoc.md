@@ -34,6 +34,68 @@
 **AM**: 新增riscv32e-ysyxsoc.mk
 
 
+## 在ysyxSoC中输出第一个字符
+
+**UART 写通路**
+
+CPU 执行向 UART_TX 地址写字符 -> AXI4 Xbar -> AXI4-to-APB -> `uart_top_apb` 将MMIO地址转换为寄存器偏移 -> `uart_regs` 产生 `tf_push` -> `uart_transmitter` 内的 `uart_tfifo` 保存字符 -> `uart_transmitter` 逐位发送 -> `uart_tx`
+
+仿真时，`uart_tfifo` 中的 `$write("%c", data_in)` 会在字符入队时向终端回显字符；这只是仿真输出，不代表 TX 引脚已经发送完毕。
+
+**UART 地址**
+
+UART 使用地址低三位作为寄存器偏移，对应 `uart_top_apb.v` 中的 `assign reg_adr = in_paddr[2:0];`。
+`uart_defines.v` 中定义 `UART_REG_TR` 的偏移为零。
+
+```c
+#define UART_BASE 0x10000000L
+#define UART_TX   0x0
+```
+
+**编译和链接**
+
+```
+# 编译并链接，程序自己提供 _start
+riscv64-linux-gnu-gcc \
+  -march=rv32e \
+  -mabi=ilp32e \
+  -Os -ffreestanding -fno-pie -no-pie \
+  -nostdlib -static \
+  -Wl,--build-id=none,-e,_start,-Ttext=0x30000000 \
+  my-test/c/tests/char_test.c \
+  -o ./my-test/c/build/char_test.elf
+```
+
+**提取和反汇编**
+`.bin` 不包含 ELF 入口地址或段地址。
+```
+riscv64-linux-gnu-objcopy -O binary ./my-test/c/build/char_test.elf ./my-test/c/build/char_test.bin
+riscv64-linux-gnu-objdump -d ./my-test/c/build/char_test.elf
+```
+
+**RTL**
+```
+# 将复位 PC 设为 Flash 基址
+make -B -C npc-chisel verilog ARCH=riscv32e-ysyxsoc RESET_PC=0x30000000
+```
+
+**仿真**
+
+程序会进入死循环，所以关闭批处理模式，通过 SDB 执行 100 条指令后退出。此测试验证 UART FIFO 入队时的仿真终端回显，不单独验证 `uart_tx` 串行帧。
+
+```
+printf 'si 100\nq\n' | make -C npc-chisel sim-run \
+  ARCH=riscv32e-ysyxsoc RESET_PC=0x30000000 \
+  VERILATOR='verilator +define+FAST_FLASH' \
+  BATCH=0 \
+  IMG="$PWD/my-test/c/build/char_test.bin"
+```
+
+## 为ysyxSoC添加AM运行时环境
+
+
+
+
 ## 其他问题
 
 ### 首条指令反汇编失败
@@ -52,4 +114,9 @@ break *sim_retire
 run
 printf "pc=0x%08x inst=0x%08x\n", $edi, $esi
 ```
-断点看到首条提交是 pc=0x80000000,inst=0x00000000;想要取的mrom位于 0x30000000,说明PC 复位错误，没取到指令
+断点看到首条提交是 `pc=0x80000000, inst=0x00000000`。当时程序镜像加载在 Flash（`0x30000000`），CPU 却从 `0x80000000` 取指，因此复位 PC 与程序地址不匹配。
+
+
+### 去掉换行也能输出
+
+UART 用 `$write("%c", data_in)` 打印字符。Verilator 编译选项 `--autoflush` 会及时刷新仿真输出，因此单独输出 `A` 时无需追加 `\n`。
