@@ -62,7 +62,7 @@ bool init_monitor(int argc, char *argv[]) {
   sim_reset(100);
 
 #ifdef YSYXSOC
-  flash_load(img_file);
+  mrom_load(img_file);
 #else
   int img_size = pmem_load(img_file);
   if (img_size < 0) return false;

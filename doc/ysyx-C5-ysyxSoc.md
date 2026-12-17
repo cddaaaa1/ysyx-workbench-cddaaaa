@@ -2,6 +2,16 @@
 
 ## 接入 ysyxSoc 并测试mrom 
 
+### 存储相关设备
+
+| 存储设备 | 典型存放内容 | 主要特性 |
+|---|---|---|
+| MROM | 固定启动指令、只读常量 | 只读，断电不丢。CPU 可以从中取指，不能用 sw 修改内容。 |
+| Flash | 程序镜像，包括指令、只读常量、已初始化变量的初始值 | 断电不丢，可擦写。支持 XIP 时，CPU 可直接从中取指。 |
+| PSRAM | 运行时的栈、堆、全局变量，也可存放加载进来的指令 | 可读写，断电丢失，芯片内部处理刷新。当前 SoC 映射 4 MiB。 |
+| SDRAM | 运行时的栈、堆、全局变量、指令，以及较大的数组或缓冲区 | 可读写，断电丢失，需要控制器定期刷新。当前 SoC 映射 32 MiB。 |
+| SRAM | 启动阶段的小栈、临时变量、小缓冲区，也可存放短程序 | 片上、访问延迟低、无需刷新，断电丢失。当前 SoC 映射 8 KiB。 |
+
 ### 设备读取长度
 
 - 如果能充分利用总线的带宽, 一次多读出一些数据, 就有可能减少将来真正访问内存的次数
@@ -93,8 +103,30 @@ printf 'si 100\nq\n' | make -C npc-chisel sim-run \
 
 ## 为ysyxSoC添加AM运行时环境
 
+**程序地址**
 
+| 地址 | 含义 
+|---|---|
+| CPU 取指地址  | 复位后 CPU 从哪里开始取第一条指令（RESET_PC）        | 
+| 程序链接地址  | 链接器认为程序各节在内存中的地址（linker_ysyxsoc.ld定义）|
+| 镜像加载位置  | 仿真器把 .bin 文件内容放到哪个模拟存储器 (MROM, 仿真cpp定义)|
 
+**栈和堆**
+
+通过链接脚本 `linker_ysyxsoc.ld`
+```
+_sram_start = 0x0f000000; 
+_stack_size = 0x1000;      // sram 大小为0x2000, 留一半给heap
+
+_stack_top = _sram_start;
+. = _stack_top + _stack_size;
+```
+
+**打印字符**：和Char_test 中一致
+
+**无法运行的测试**
+
+`make -C am-kernels/tests/cpu-tests ARCH=riscv32e-ysyxsoc run` 部分测试BAD TRAP 因为全局变量放在.bss接，.bss 仍使用 MROM地址。MROM不支持写，触发assert
 
 ## 其他问题
 

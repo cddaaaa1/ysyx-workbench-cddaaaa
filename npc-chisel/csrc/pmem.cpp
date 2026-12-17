@@ -7,12 +7,12 @@
 #include "include/macro.h"
 #include <sys/time.h>
          
-#define SERIAL_PORT  0x10000000
 
 static uint8_t g_uart_lc = 0; 
 
 uint8_t pmem[PMEM_SIZE];
 uint8_t flash[FLASH_SIZE];
+uint8_t mrom[MROM_SIZE];
 
 uint8_t* guest_to_host(uint32_t paddr) {
   return pmem + (paddr - PMEM_BASE);
@@ -33,7 +33,7 @@ int pmem_load(const char *path)
     fprintf(stderr, "%s: no instruction loaded\n", path);
     return -1;
   }
-  printf("[pmem] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, PMEM_BASE);
+  printf("[pmem-RTL] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, PMEM_BASE);
   return (int)size;
 }
 
@@ -47,17 +47,44 @@ void flash_load(const char *path)
   fclose(fp);
 
   assert(size > 0);
-  printf("[flash] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, FLASH_BASE);
+  printf("[flash-RTL] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, FLASH_BASE);
 }
 
-void mrom_read(int32_t, int32_t *data) {
-  *data = 0x00100073;  // ebreak
+void mrom_load(const char *path)
+{
+  FILE *fp = fopen(path, "rb");
+  assert(fp != NULL);
+
+  memset(mrom, 0, sizeof(mrom));
+  size_t size = fread(mrom, 1, sizeof(mrom), fp);
+  fclose(fp);
+
+  assert(size > 0);
+  printf("[mrom-RTL] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, FLASH_BASE);
+}
+
+void mrom_read(int32_t raddr, int32_t *data) {
+  uint32_t off = (uint32_t)raddr & 0xFFFFFFu;
+  off &= ~0x3u;
+
+  if (off + 4 > MROM_SIZE) {
+    fprintf(stderr, "[mrom-RTL] read out of range: off = 0x%08x\n", off);
+    *data = 0;
+    return;
+  }
+
+  uint32_t temp = (uint32_t)mrom[off + 0]
+    | (uint32_t)mrom[off + 1] << 8
+    | (uint32_t)mrom[off + 2] << 16
+    | (uint32_t)mrom[off + 3] << 24;
+
+  *data = (int32_t)temp;
 }
 
 static int addr_valid(uint32_t addr)
 {
   if (addr - PMEM_BASE >= PMEM_SIZE){
-    fprintf(stderr, "[pmem] access out of range: 0x%08x (base = 0x%08x, size = 0x%x)\n",
+    fprintf(stderr, "[pmem-RTL] access out of range: 0x%08x (base = 0x%08x, size = 0x%x)\n",
       addr, PMEM_BASE, PMEM_SIZE);
     return 0;
   }
@@ -94,7 +121,7 @@ uint32_t pmem_read(uint32_t raddr)
     | (uint32_t)pmem[off + 1] << 8
     | (uint32_t)pmem[off + 2] << 16
     | (uint32_t)pmem[off + 3] << 24);
-  IFDEF(MTRACE, printf("[mtrace] R addr = 0x%08x  rdata = 0x%08x\n",raddr,rdata));
+  IFDEF(MTRACE, printf("[mtrace-RTL] R addr = 0x%08x  rdata = 0x%08x\n",raddr,rdata));
   return rdata;
 }
 
@@ -116,7 +143,7 @@ void pmem_write(uint32_t waddr, uint32_t wdata, char wmask)
   if (wmask & 0x4) pmem[off + 2] = (wdata >> 16) & 0xff;
   if (wmask & 0x8) pmem[off + 3] = (wdata >> 24) & 0xff;
 
-  IFDEF(MTRACE, printf("[mtrace] W addr = 0x%08x  wdata = 0x%08x\n",waddr,wdata));
+  IFDEF(MTRACE, printf("[mtrace-RTL] W addr = 0x%08x  wdata = 0x%08x\n",waddr,wdata));
 }
 
 void flash_read(int32_t raddr, int32_t *data)
@@ -125,7 +152,7 @@ void flash_read(int32_t raddr, int32_t *data)
   off &= ~0x3u;
 
   if (off + 4 > FLASH_SIZE) {
-    fprintf(stderr, "[flash] read out of range: off = 0x%08x\n", off);
+    fprintf(stderr, "[flash-RTL] read out of range: off = 0x%08x\n", off);
     *data = 0;
     return;
   }
