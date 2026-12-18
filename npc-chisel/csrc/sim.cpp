@@ -1,4 +1,4 @@
-#ifdef YSYXSOC
+#ifdef CONFIG_YSYXSOC
 #include "VysyxSoCFull.h"
 #include "VysyxSoCFull___024root.h"
 using SimTop = VysyxSoCFull;

@@ -21,18 +21,13 @@ uint8_t* guest_to_host(uint32_t paddr) {
 int pmem_load(const char *path)
 {
   FILE *fp = fopen(path, "rb");
-  if (fp == NULL) {
-    perror(path);
-    return -1;
-  }
+  assert(fp != NULL);
+
   memset(pmem, 0, sizeof(pmem));
   size_t size = fread(pmem, 1, sizeof(pmem), fp);
   fclose(fp);
 
-  if (size == 0) {
-    fprintf(stderr, "%s: no instruction loaded\n", path);
-    return -1;
-  }
+  assert(size > 0);
   printf("[pmem-RTL] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, PMEM_BASE);
   return (int)size;
 }
@@ -50,7 +45,7 @@ void flash_load(const char *path)
   printf("[flash-RTL] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, FLASH_BASE);
 }
 
-void mrom_load(const char *path)
+int mrom_load(const char *path)
 {
   FILE *fp = fopen(path, "rb");
   assert(fp != NULL);
@@ -60,7 +55,8 @@ void mrom_load(const char *path)
   fclose(fp);
 
   assert(size > 0);
-  printf("[mrom-RTL] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, FLASH_BASE);
+  printf("[mrom-RTL] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, MROM_BASE);
+  return (int)size;
 }
 
 void mrom_read(int32_t raddr, int32_t *data) {

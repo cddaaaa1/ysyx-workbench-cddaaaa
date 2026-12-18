@@ -128,6 +128,13 @@ _stack_top = _sram_start;
 
 `make -C am-kernels/tests/cpu-tests ARCH=riscv32e-ysyxsoc run` 部分测试BAD TRAP 因为全局变量放在.bss接，.bss 仍使用 MROM地址。MROM不支持写，触发assert
 
+
+### 重新支持DIFFTEST
+  
+- 更改 NEMU的内存模型： YSYXSOC 使用 4 KiB MROM + 8 KiB SRAM; NPC使用原来的16 MiB PMEM
+- `init_difftest()` 中 `ref_difftest_memcpy` 将NPC的 mrom 复制到 nemu 中 
+
+
 ## 其他问题
 
 ### 首条指令反汇编失败
@@ -152,3 +159,13 @@ printf "pc=0x%08x inst=0x%08x\n", $edi, $esi
 ### 去掉换行也能输出
 
 UART 用 `$write("%c", data_in)` 打印字符。Verilator 编译选项 `--autoflush` 会及时刷新仿真输出，因此单独输出 `A` 时无需追加 `\n`。
+
+
+### Soc sram 存在哪里？
+
+**现象**
+我忘记了要添加sram的C++ 数组，但意外发现dummy.c跑通了
+
+**解释**
+之前，NPC 的 PMEM 由仿真侧的 C++ 数组实现，CPU 通过 DPI-C 函数读写。 的 SRAM 由 SoC 内部的 RTL 模块实现，无需在 ++ 中额外分配存储空间。 
+

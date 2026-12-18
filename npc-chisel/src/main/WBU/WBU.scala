@@ -20,7 +20,7 @@ class SimRetire extends BlackBox with HasBlackBoxPath {
     val commit = Input(Bool())
     val pc     = Input(UInt(32.W))
     val inst   = Input(UInt(32.W))
-    val is_mmio = Input(Bool())
+    val is_skip_ref = Input(Bool())
   })
 
   addPath("src/main/WBU/SimRetire.sv")
@@ -62,7 +62,7 @@ class WBU extends Module {
   retire.io.commit  := commit
   retire.io.pc      := io.in.bits.pc
   retire.io.inst    := io.in.bits.inst
-  retire.io.is_mmio := io.in.bits.is_mmio
+  retire.io.is_skip_ref := io.in.bits.is_skip_ref
 
   val ebreak = Module(new EBREAK)
   ebreak.io.clk       := clock

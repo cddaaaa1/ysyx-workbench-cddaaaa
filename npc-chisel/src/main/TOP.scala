@@ -2,8 +2,8 @@ package npc
 
 import chisel3._
 
-class TOP(resetPc: Long) extends Module {
-  val npc     = Module(new ysyx_22040000(resetPc))
+class TOP(platform: Platform) extends Module {
+  val npc     = Module(new ysyx_22040000(platform))
   val xbar    = Module(new Xbar)
   val uart    = Module(new UART)
   val mem     = Module(new MEM)

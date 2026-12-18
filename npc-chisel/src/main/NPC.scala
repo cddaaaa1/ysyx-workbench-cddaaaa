@@ -2,7 +2,7 @@ package npc
 
 import chisel3._
 
-class ysyx_22040000(resetPc: Long) extends Module {
+class ysyx_22040000(platform: Platform) extends Module {
   val io = IO(new Bundle {
     val interrupt = Input(Bool())
     val master    = new AXI4Master
@@ -11,10 +11,10 @@ class ysyx_22040000(resetPc: Long) extends Module {
 
   dontTouch(io)
 
-  val ifu = Module(new IFU(resetPc))
+  val ifu = Module(new IFU(platform.resetPc))
   val idu = Module(new IDU)
   val exu = Module(new EXU)
-  val lsu = Module(new LSU)
+  val lsu = Module(new LSU(platform))
   val wbu = Module(new WBU)
   val gpr = Module(new GPR)
   val csr = Module(new CSR)

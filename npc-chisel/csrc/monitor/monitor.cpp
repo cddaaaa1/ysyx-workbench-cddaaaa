@@ -61,14 +61,14 @@ bool init_monitor(int argc, char *argv[]) {
   sim_init(argc, argv);
   sim_reset(100);
 
-#ifdef YSYXSOC
-  mrom_load(img_file);
+#ifdef CONFIG_YSYXSOC
+  int img_size = mrom_load(img_file);
 #else
   int img_size = pmem_load(img_file);
+  
+  #endif
   if (img_size < 0) return false;
-
   IFDEF(DIFFTEST,init_difftest(diff_so_file, img_size, difftest_port));
-#endif
 
   init_sdb();
 

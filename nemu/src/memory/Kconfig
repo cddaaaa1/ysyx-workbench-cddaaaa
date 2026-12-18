@@ -1,5 +1,12 @@
 menu "Memory Configuration"
 
+config YSYXSOC
+  bool "Use the ysyxSoC memory map"
+  depends on ISA_riscv && !RV64 && PMEM_GARRAY
+  default n
+  help
+    Use MROM for the reset vector and SRAM for writable memory.
+
 config MBASE
   hex "Memory base address"
   default 0x0        if ISA_x86

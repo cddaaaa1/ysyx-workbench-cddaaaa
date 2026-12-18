@@ -365,7 +365,6 @@ io.out.bits.redirect_target := Mux(isEcall || isMret , io.in.bits.csr_rdata, jum
 **am-kernal**
 - `make -C am-kernels/tests/am-tests/ mainargs=i ARCH=riscv32e-npc run` 
 - yield-os: `make -C am-kernels/kernels/yield-os ARCH=riscv32e-npc run`
-- DIFFTEST 失败: NEMU不支持UART和CLINT地址访存
 
 ## RT-thread 
 

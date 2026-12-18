@@ -11,12 +11,10 @@ SOC_HOME ?= $(abspath $(NPC_HOME)/../ysyxSoC)
 
 ifneq ($(filter $(ARCH),minirv-npc riscv32e-npc),)
 	TOPNAME := TOP
-	RESET_PC := 0x80000000
 else ifneq ($(filter $(ARCH),minirv-ysyxsoc riscv32e-ysyxsoc),)
 	TOPNAME   := ysyxSoCFull
-	RESET_PC  := 0x20000000
 	PERIP_DIR := $(SOC_HOME)/perip
-	CDEFINES  := -DYSYXSOC
+	CDEFINES  := -DCONFIG_YSYXSOC
 	SOC_VSRCS := $(sort $(shell find "$(PERIP_DIR)" -type f \( -name '*.v' -o -name '*.sv' \))) $(SOC_HOME)/build/ysyxSoCFull.v
 	INC_FLAGS := -I$(PERIP_DIR)/spi/rtl -I$(PERIP_DIR)/uart16550/rtl
 else
@@ -68,9 +66,9 @@ CDEFINES += -DMTRACE
 endif
 
 ifeq ($(DIFFTEST),1)
-ifeq ($(TOPNAME),ysyxSoCFull)
-$(error SoC DiffTest initialization is not implemented; use DIFFTEST=0)
-endif
+# ifeq ($(TOPNAME),ysyxSoCFull)
+# $(error SoC DiffTest initialization is not implemented; use DIFFTEST=0)
+# endif
 CDEFINES += -DDIFFTEST
 SIM_CSRC += $(CSRC_DIR)/difftest/dut.cpp
 LDFLAGS += -ldl
@@ -107,6 +105,10 @@ sim-run: $(SIM_BIN)
 	@echo "ARCH=$(ARCH) TOP=$(TOPNAME) IMG=$(IMG)"
 	@NPC_VCD="$(VCD)" $(SIM_BIN) $(NPC_ARGS) "$(IMG)"
 
+gdb: CXXFLAGS += -g -O0
+gdb: $(SIM_BIN)
+	@NPC_VCD="$(VCD)" gdb --args "$(SIM_BIN)" $(NPC_ARGS) "$(IMG)"
+
 sim-wave:
 	@$(MAKE) -s sim-run WAVE=1
 
@@ -120,7 +122,7 @@ lint: verilog
 clean:
 	$(RM) -r $(NPC_HOME)/build
 
-.PHONY: default run sim sim-run sim-wave wave lint clean FORCE
+.PHONY: default run sim sim-run gdb sim-wave wave lint clean FORCE
 .DELETE_ON_ERROR:
 
 -include $(NPC_HOME)/../Makefile

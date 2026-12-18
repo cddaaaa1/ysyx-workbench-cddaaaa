@@ -1,7 +1,7 @@
 CHISEL_SRCS := $(shell find $(NPC_HOME)/src/main \( -type d -o -name '*.scala' -o -name '*.sv' \))
 NPC_VSRCS = $(abspath $(addprefix $(NPC_HOME)/build/rtl/,$(file <$(NPC_HOME)/build/rtl/filelist.f)))
 RTL_CONFIG := $(NPC_HOME)/build/rtl/.config
-RTL_CONFIG_CONTENT := ARCH=$(ARCH)\nRESET_PC=$(RESET_PC)
+RTL_CONFIG_CONTENT := ARCH=$(ARCH)
 RTL_CONFIG_CHANGED := $(shell printf '$(RTL_CONFIG_CONTENT)\n' | cmp -s - '$(RTL_CONFIG)' || echo FORCE)
 
 test:
@@ -14,13 +14,13 @@ $(NPC_HOME)/build/rtl/filelist.f: $(CHISEL_SRCS) $(NPC_HOME)/build.mill $(NPC_HO
                                  $(if $(filter-out $(wildcard $(NPC_VSRCS)),$(NPC_VSRCS)),FORCE)
 	$(call git_commit, "generate verilog")
 	@mkdir -p $(@D)
-	@printf '%s\n' 'ARCH=$(ARCH)' 'RESET_PC=$(RESET_PC)' > $(RTL_CONFIG)
-	RESET_PC=$(RESET_PC) mill -i runMain Elaborate --target-dir $(@D)
+	ARCH=$(ARCH) mill -i runMain Elaborate --target-dir $(@D)
 	@test -s $@
+	@printf '%s\n' '$(RTL_CONFIG_CONTENT)' > $(RTL_CONFIG)
 	@touch $@
 
 help:
-	RESET_PC=$(RESET_PC) mill -i runMain Elaborate --help
+	ARCH=$(ARCH) mill -i runMain Elaborate --help
 
 reformat:
 	mill -i __.reformat

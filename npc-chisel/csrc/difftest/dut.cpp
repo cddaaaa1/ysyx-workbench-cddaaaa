@@ -44,7 +44,11 @@ void init_difftest(const char *ref_so_file, long img_size, int port) {
   printf("[difftest] REF: %s\n", ref_so_file);
 
   ref_difftest_init(port);
-  ref_difftest_memcpy(PMEM_BASE, guest_to_host(PMEM_BASE), img_size, DIFFTEST_TO_REF);
+  #ifdef CONFIG_YSYXSOC
+    ref_difftest_memcpy(MROM_BASE, mrom, img_size, DIFFTEST_TO_REF);
+  #else
+    ref_difftest_memcpy(PMEM_BASE, pmem, img_size, DIFFTEST_TO_REF);
+  #endif
 
   read_dut_regs();
   sim_read_pc(cpu_state.pc);

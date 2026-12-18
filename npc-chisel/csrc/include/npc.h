@@ -8,7 +8,7 @@
 
 #include "sim.h"
 
-extern "C" void sim_retire(int pc, int inst, svBit is_mmio);
+extern "C" void sim_retire(int pc, int inst, svBit skip_ref);
 extern "C" void ebreak(int code);
 void npc_exec(uint64_t n);
 void npc_statistics();
