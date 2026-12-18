@@ -44,6 +44,7 @@
 **AM**: 新增riscv32e-ysyxsoc.mk
 
 
+
 ## 在ysyxSoC中输出第一个字符
 
 **UART 写通路**
@@ -101,6 +102,8 @@ printf 'si 100\nq\n' | make -C npc-chisel sim-run \
   IMG="$PWD/my-test/c/build/char_test.bin"
 ```
 
+
+
 ## 为ysyxSoC添加AM运行时环境
 
 **程序地址**
@@ -114,13 +117,17 @@ printf 'si 100\nq\n' | make -C npc-chisel sim-run \
 **栈和堆**
 
 通过链接脚本 `linker_ysyxsoc.ld`
-```
-_sram_start = 0x0f000000; 
-_stack_size = 0x1000;      // sram 大小为0x2000, 留一半给heap
 
-_stack_top = _sram_start;
-. = _stack_top + _stack_size;
-```
+高地址
+0x0f002000  +--------------------+  _sram_end = _stack_top = _stack_pointer
+            |     Stack 4 KiB    |  
+            |          v         |
+0x0f001000  +--------------------+  _stack_bottom = _heap_end
+            |          ^         |
+            |     Heap  4 KiB    |  
+0x0f000000  +--------------------+  _sram_start = _heap_start
+低地址
+
 
 **打印字符**：和Char_test 中一致
 
@@ -129,10 +136,46 @@ _stack_top = _sram_start;
 `make -C am-kernels/tests/cpu-tests ARCH=riscv32e-ysyxsoc run` 部分测试BAD TRAP 因为全局变量放在.bss接，.bss 仍使用 MROM地址。MROM不支持写，触发assert
 
 
+
 ### 重新支持DIFFTEST
   
 - 更改 NEMU的内存模型： YSYXSOC 使用 4 KiB MROM + 8 KiB SRAM; NPC使用原来的16 MiB PMEM
 - `init_difftest()` 中 `ref_difftest_memcpy` 将NPC的 mrom 复制到 nemu 中 
+
+
+
+## NPC抛出Access Fault异常
+
+
+| NPC 正在做什么 | 在哪次握手检查响应 | 错误时的异常 |
+|---|---|---|
+| IFU 取指 | rvalid && rready 时看 rresp | Instruction access fault，mcause=1 |
+| LSU 执行 lw 等读操作 | rvalid && rready 时看 rresp | Load access fault，mcause=5 |
+| LSU 执行 sw 等写操作 | bvalid && bready 时看 bresp | Store access fault，mcause=7 |
+
+*待做*
+*ps*: 
+- 当前mcall 和 mret的处理路径为，WBU控制写回mepc,mcause, EXU决定重定向信号
+- 当LSU会发出异常时，以上路径就不够用了
+- 同时，实现以上功能还需要考虑soc如何发起 Access Fault
+  
+
+
+## mem-test测试内存访问
+
+测试位于am-kernels/kernels/mem-test/mem-test.c 
+
+```c
+addr = SRAM_BASE;
+  do {
+    *(volatile uint8_t *)addr = (uint8_t)addr;
+    addr += 1;
+  } while (addr < SRAM_BASE + 0x10u);
+```
+
+一个一个字节（8位）的写，写进去的时地址的低8位
+
+
 
 
 ## 其他问题
