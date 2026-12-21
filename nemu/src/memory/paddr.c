@@ -30,7 +30,7 @@ static uint8_t pmem[CONFIG_MSIZE] PG_ALIGN = {};
 #endif
 
 static void out_of_bound(paddr_t addr) {
-  panic("unmapped physical address " FMT_PADDR " at pc = " FMT_WORD,
+  panic("[nemu] unmapped physical address " FMT_PADDR " at pc = " FMT_WORD,
         addr, cpu.pc);
 }
 
