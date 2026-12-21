@@ -131,9 +131,9 @@ printf 'si 100\nq\n' | make -C npc-chisel sim-run \
 
 **打印字符**：和Char_test 中一致
 
-**无法运行的测试**
+**暂时无法运行的测试**
 
-`make -C am-kernels/tests/cpu-tests ARCH=riscv32e-ysyxsoc run` 部分测试BAD TRAP 因为全局变量放在.bss接，.bss 仍使用 MROM地址。MROM不支持写，触发assert
+`make -C am-kernels/tests/cpu-tests ARCH=riscv32e-ysyxsoc run` 部分测试BAD TRAP 因为全局变量放仍使用 MROM地址。MROM不支持写，触发assert
 
 
 
@@ -175,6 +175,43 @@ addr = SRAM_BASE;
 
 一个一个字节（8位）的写，写进去的时地址的低8位
 
+
+
+## 支持全局变量的写入操作-bootloader 
+
+
+**为什么需要将 .data 从 MROM 复制到 SRAM**
+
+1. MROM 只读，不能用来保存程序运行时需要修改的全局变量。
+2. 只把 .data 的运行地址放到 SRAM 还不够。 仿真启动时，程序镜像被加载到 MROM；此时 SRAM 中还没有这些全局变量的编译时初值。
+3. 为 .data 分别指定加载地址和运行地址。 将加载地址（LMA）设在 MROM，用于保存初值；将运行地址（VMA）设在 SRAM，供程序运行时读写。
+4. 启动时由 bootloader 初始化 .data。 在调用程序入口前，把初值从 MROM 的 LMA 复制到 SRAM 的 VMA。之后程序通过 VMA 访问全局变量
+
+**节对应的数据类型**
+
+| 节 | 数据类型 | VMA（运行地址） | LMA（加载地址） |
+|---|---|---|---|
+| .text | 指令 | MROM | MROM |
+| .rodata | 只读数据，如字符串常量 | MROM | MROM |
+| .data | 有初始值、可写的全局变量和 static 变量 | SRAM | MROM |
+| .bss | 零初始化或未显式初始化、可写的全局变量和 static 变量 | SRAM | 通常无需实际加载数据，启动时在 SRAM 清零 |
+
+
+**bootloader**
+
+```c
+static void boot_load(void) {
+  size_t data_size = (uintptr_t)&_data_end - (uintptr_t)&_data_start;
+  size_t bss_size  = (uintptr_t)&_bss_end  - (uintptr_t)&_bss_start;
+
+  memcpy(&_data_start, &_data_load, data_size);
+  memset(&_bss_start, 0, bss_size);
+}
+```
+
+**.sdata节**
+
+.sdata用于存放小数据，带初值的全局变量和static 变量，例如`wanshu.c`中`ans[] = {6，28}` 8字节的数组。链接脚本中需要将他放进.data输出节，使其初值在启动时从 MROM 的 LMA 复制到 SRAM 的 VMA，供程序运行期间读写。
 
 
 
