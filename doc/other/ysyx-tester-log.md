@@ -65,3 +65,143 @@
 - case：`make -C my-test/asm TEST=ecall_mret DIFFTEST=1 WAVE=1 BATCH=1 ITRACE=0 MTRACE=0 MAXCYCLE=10000 run`
 - result：PASS
 - summary：NPC 与 NEMU 在 0x80000014 报告 GOOD TRAP，执行 17 条指令，NPC 用时 137 个周期。
+
+### 2026-12-21 · riscv32e-npc AM 启动短回归
+
+从临时工作副本执行，先运行 `source /tmp/rv32e-short-7Sqs9c/env.sh`。RTL 和 AM 从当前源码冷构建。探针镜像的 .data 共 512 字节，与 ELF 一致；.bss 共 272 字节，在镜像中全部为零。原始输出和完整命令在副本的 logs/。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C my-test/asm TEST=ecall_mret run`
+- result：FAIL
+- summary：工作区现有 NEMU 参考库启用了 CONFIG_YSYXSOC，向参考端复制独立 NPC 镜像时地址 0x80000000 越界；同一批 DiffTest 用例均阻塞在初始化。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C am-kernels/tests/cpu-tests run`
+- result：PASS
+- summary：35 个正例 GOOD TRAP，wrong 返回 1 并触发 BAD TRAP，36 项均符合预期。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C riscv-tests TEST_ISA=i run`
+- result：PASS
+- summary：38 个 I 组用例逐项 PASS 和 GOOD TRAP；按套件默认排除 fence_i、ma_data。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C riscv-arch-test TEST_ISA=E run`
+- result：PASS
+- summary：37 个 E 组用例逐项 PASS 和 GOOD TRAP；未与外部参考签名文件比对。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C am-kernels/tests/alu-tests run`
+- result：PASS
+- summary：生成的整数 ALU 测试 GOOD TRAP。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C am-kernels/benchmarks/microbench mainargs=test run`
+- result：PASS
+- summary：test 的 10 个子项均 Passed，最终 MicroBench PASS 和 GOOD TRAP。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C my-test/asm TEST=ecall_mret run`
+- result：PASS
+- summary：ecall/mret 在 137 周期后 GOOD TRAP。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C my-test/asm TEST=prog_sb run`
+- result：PASS
+- summary：prog_sb 在 93 周期后 GOOD TRAP。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C am-kernels/tests/am-tests mainargs=H run`
+- result：PASS
+- summary：打印 AM 测试菜单，GOOD TRAP。
+
+- case：`python3 observe.py 'Input device test skipped\.' make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C am-kernels/tests/am-tests mainargs=d run`
+- result：PASS
+- summary：仅观察到堆范围及输入设备跳过提示即停止，未覆盖后续 GPU 和存储。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C probe mainargs=boot-rtc run`
+- result：PASS
+- summary：全局初值、零值、全局写回、栈、堆首尾、mainargs 均通过，串口输出 RTC=10->20，GOOD TRAP。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C am-kernels/tests/am-tests mainargs=h run`
+- result：PASS
+- summary：串口打印 10 行 Hello，GOOD TRAP。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C my-test/c TEST=printf run`
+- result：PASS
+- summary：格式及返回值断言全部通过，输出 printf test passed 和 GOOD TRAP。
+
+- case：`python3 observe.py 'y = yield\r?\nyyy' make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C am-kernels/tests/am-tests mainargs=i run`
+- result：PASS
+- summary：观察到连续三个 y 后停止。
+
+- case：`python3 observe.py ABAB make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C am-kernels/kernels/yield-os run`
+- result：PASS
+- summary：观察到 ABAB 后停止。
+
+- case：`python3 observe.py 'mcycle = [^\r\n]+\r?\nmcycle = [^\r\n]+\)' make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C my-test/c TEST=csr run`
+- result：PASS
+- summary：ID、mepc 符合预期，mcycle 从 5868643 增至 11740670。
+
+- case：`python3 observe.py 'msh />' make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=0 -C bsp run`
+- result：PASS
+- summary：内核及 BSP 用本轮 AM 重编链接，复用 BSP 预集成应用对象；出现 Hello RISC-V! 和 msh /> 后停止。
+
+### 2026-12-21 · 关闭 NEMU 的 CONFIG_YSYXSOC 后复测 DiffTest
+
+先执行 `source /tmp/rv32e-short-7Sqs9c/env.sh`。使用工作区已关闭 SoC 映射的配置，在临时 NEMU 副本重新构建参考库。参考端 PMEM 为 0x80000000–0x87ffffff。原始输出保存在临时副本的 logs/ref-npc/。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C my-test/asm TEST=ecall_mret run`
+- result：PASS
+- summary：NPC 和 NEMU 均在 0x80000014 正常结束，17 条指令、137 个周期。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C my-test/asm TEST=prog_sb run`
+- result：PASS
+- summary：字节写用例正常结束，93 个周期。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C am-kernels/tests/cpu-tests run`
+- result：PASS
+- summary：35 个正例 GOOD TRAP，wrong 按预期 BAD TRAP（退出码 1）。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C riscv-tests TEST_ISA=i run`
+- result：PASS
+- summary：38 个 I 组用例全部通过。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C riscv-arch-test TEST_ISA=E run`
+- result：PASS
+- summary：37 个 E 组用例全部通过，未独立比对参考签名文件。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C am-kernels/tests/alu-tests run`
+- result：PASS
+- summary：整数 ALU 用例正常结束。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C am-kernels/benchmarks/microbench mainargs=test run`
+- result：PASS
+- summary：test 的 10 个子项通过，5,019,397 个周期。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C am-kernels/tests/am-tests mainargs=H run`
+- result：PASS
+- summary：打印 AM 测试菜单，正常结束。
+
+- case：`python3 observe.py 'Input device test skipped\.' make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C am-kernels/tests/am-tests mainargs=d run`
+- result：PASS
+- summary：在打印堆范围及输入设备跳过提示后按计划停止。GPU 和存储未覆盖。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C probe mainargs=boot-rtc run`
+- result：PASS
+- summary：启动、全局写回、栈、堆、mainargs、UART 及 RTC 探针通过，RTC 从 10 增至 20 µs。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C am-kernels/tests/am-tests mainargs=h run`
+- result：PASS
+- summary：串口打印 10 行 Hello 后正常结束。
+
+- case：`make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C my-test/c TEST=printf run`
+- result：PASS
+- summary：输出 printf test passed 并正常结束。
+
+- case：`python3 observe.py 'y = yield\r?\nyyy' make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C am-kernels/tests/am-tests mainargs=i run`
+- result：PASS
+- summary：连续观察到三个 y 后停止。
+
+- case：`python3 observe.py ABAB make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C am-kernels/kernels/yield-os run`
+- result：PASS
+- summary：观察到 ABAB 后停止。
+
+- case：`python3 observe.py 'mcycle = [^\r\n]+\r?\nmcycle = [^\r\n]+\)' make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C my-test/c TEST=csr run`
+- result：FAIL
+- summary：在 PC 0x8000001c 读取 mvendorid 时，NEMU 报 unsupported CSR address: 0xf11。
+
+- case：`python3 observe.py 'msh />' make -s ARCH=riscv32e-npc BATCH=1 ITRACE=0 MTRACE=0 WAVE= MAXCYCLE=50000000 DIFFTEST=1 -C bsp run`
+- result：PASS
+- summary：复用上轮链接的 RT-Thread 镜像，观察到 Hello RISC-V! 和 msh /> 后停止。

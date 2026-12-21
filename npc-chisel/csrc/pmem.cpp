@@ -104,10 +104,6 @@ unsigned long long get_time() {
 
 uint32_t pmem_read(uint32_t raddr)
 {	
-  // mtime in CLINT.sv doest the job now 
-  // if (raddr == 0x20000000) { return get_time() & 0xffffffff;}
-  // else if (raddr == 0x20000004) { return get_time() >> 32; }
-
   uint32_t addr = raddr & ~0x3u;
   if (!addr_valid(raddr))
     return 0;
@@ -123,12 +119,6 @@ uint32_t pmem_read(uint32_t raddr)
 
 void pmem_write(uint32_t waddr, uint32_t wdata, char wmask)
 { 
-  // UART.sv does the job now
-  // if (waddr == SERIAL_PORT) {
-  //   fputc(wdata & 0xff,stderr);
-  //   return;
-  // }
-
   uint32_t addr = waddr & ~0x3u;
   if (!addr_valid(waddr))
     return;

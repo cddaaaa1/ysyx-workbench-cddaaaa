@@ -49,7 +49,7 @@
 
 **UART 写通路**
 
-CPU 执行向 UART_TX 地址写字符 -> AXI4 Xbar -> AXI4-to-APB -> `uart_top_apb` 将MMIO地址转换为寄存器偏移 -> `uart_regs` 产生 `tf_push` -> `uart_transmitter` 内的 `uart_tfifo` 保存字符 -> `uart_transmitter` 逐位发送 -> `uart_tx`
+CPU 执行向 UART_TX 地址写字符 -> AXI4 Xbar -> AXI4-to-APB -> `uart_top_apb` 将MMIO地址转换为寄存器偏移 -> `uart_regs` 产生 `tf_push` -> `uart_transmitter` 内的 `uart_tfifo` 保存字符,并向终端显示字符 -> `uart_transmitter` 逐位发送 -> `uart_tx`
 
 仿真时，`uart_tfifo` 中的 `$write("%c", data_in)` 会在字符入队时向终端回显字符；这只是仿真输出，不代表 TX 引脚已经发送完毕。
 
@@ -144,7 +144,7 @@ printf 'si 100\nq\n' | make -C npc-chisel sim-run \
 
 
 
-## NPC抛出Access Fault异常
+## NPC抛出Access Fault异常 *待做*
 
 
 | NPC 正在做什么 | 在哪次握手检查响应 | 错误时的异常 |
@@ -152,7 +152,6 @@ printf 'si 100\nq\n' | make -C npc-chisel sim-run \
 | IFU 取指 | rvalid && rready 时看 rresp | Instruction access fault，mcause=1 |
 | LSU 执行 lw 等读操作 | rvalid && rready 时看 rresp | Load access fault，mcause=5 |
 | LSU 执行 sw 等写操作 | bvalid && bready 时看 bresp | Store access fault，mcause=7 |
-
 *待做*
 *ps*: 
 - 当前mcall 和 mret的处理路径为，WBU控制写回mepc,mcause, EXU决定重定向信号
@@ -187,7 +186,8 @@ addr = SRAM_BASE;
 3. 为 .data 分别指定加载地址和运行地址。 将加载地址（LMA）设在 MROM，用于保存初值；将运行地址（VMA）设在 SRAM，供程序运行时读写。
 4. 启动时由 bootloader 初始化 .data。 在调用程序入口前，把初值从 MROM 的 LMA 复制到 SRAM 的 VMA。之后程序通过 VMA 访问全局变量
 
-**节对应的数据类型**
+
+### 节对应的数据类型
 
 | 节 | 数据类型 | VMA（运行地址） | LMA（加载地址） |
 |---|---|---|---|
@@ -196,8 +196,11 @@ addr = SRAM_BASE;
 | .data | 有初始值、可写的全局变量和 static 变量 | SRAM | MROM |
 | .bss | 零初始化或未显式初始化、可写的全局变量和 static 变量 | SRAM | 通常无需实际加载数据，启动时在 SRAM 清零 |
 
+**.sdata节**
 
-**bootloader**
+.sdata用于存放小数据，带初值的全局变量和static 变量，例如`wanshu.c`中`ans[] = {6，28}` 8字节的数组。链接脚本中需要将他放进.data输出节，使其初值在启动时从 MROM 的 LMA 复制到 SRAM 的 VMA，供程序运行期间读写。
+
+### bootloader
 
 ```c
 static void boot_load(void) {
@@ -209,13 +212,79 @@ static void boot_load(void) {
 }
 ```
 
-**.sdata节**
 
-.sdata用于存放小数据，带初值的全局变量和static 变量，例如`wanshu.c`中`ans[] = {6，28}` 8字节的数组。链接脚本中需要将他放进.data输出节，使其初值在启动时从 MROM 的 LMA 复制到 SRAM 的 VMA，供程序运行期间读写。
+
+
+## 通过串口输出
+
+
+### 运行hello 
+
+- `make -C am-kernels/kernels/hello ARCH=riscv32e-ysyxsoc run` 串口只输出16个字符`"Hello, AbstractM"` 
+
+- 原因: 16 个字符是发送 FIFO 的深度。当前没有初始化UART，transmitter 拿不到 enable 节拍来出队FIFO, 写满 16 个字符后就不再接受新字符
+
+
+### UART16550 初始化
+
+
+**UART16550 寄存器**  
+
+`THR`: Transmit holding register, 没有单独保存字符的寄存器变量，写入的数据会被送进发送 FIFO
+
+`DLL`: 除数寄存器低8位
+
+`DLM`: 除数寄存器高8位
+
+`LCR`:
+Register  Bit7                 Bit6        Bit5       Bit4      Bit3      Bit2      Bit1 and Bit0
+LCR       分频锁存器访问位      发送中断位   固定校验位  偶校验     校验使能  停止位      字符长度
+
+`LSR`:
+Register  Bit7       Bit6           Bit5          Bit4       Bit3   Bit2   Bit1   Bit0
+LSR       错误标志  发送器空闲      发送FIFO空    Break中断     帧错误 校验错 溢出错  接收数据就绪
+
+参考：[UART 16550 寄存器介绍](https://blog.csdn.net/qq_45226456/article/details/142097210)
+
+
+**波特率配置（除数配置）**
+
+- baud rate 波特率: 每秒传输多少个符号  11520 bit/s
+- UART 16550 每16个节拍传输一个符号
+- 除数 D 控制一个计数器多久产生一次 UART 节拍 enable, 频率为 fclk / D 
+- 每个符号需要经过16个enbale节拍，所以波特率 ≈ fclk / (16 × D)
+
+
+
+## 可重编的非易失存储器-Flash
+
+
+### SPI 总线
+
+
+[CPU/NPC]
+    │ AXI 读 0x3000_0000
+    ▼
+[AXI Xbar] ──► [AXI4ToAPB] ──► [APBFanout] ──► [spi_top_apb]
+                                                        │
+                                                        │ FAST_FLASH
+                                                        ▼
+                                                   [flash_cmd]
+                                                        │ DPI-C
+                                                        ▼
+                                               [flash_read / flash[]]
+                                                        │
+                                                        └──返回 rdata──► [CPU/NPC]
+
+
+
+
+
 
 
 
 ## 其他问题
+
 
 ### 首条指令反汇编失败
 
@@ -249,3 +318,7 @@ UART 用 `$write("%c", data_in)` 打印字符。Verilator 编译选项 `--autofl
 **解释**
 之前，NPC 的 PMEM 由仿真侧的 C++ 数组实现，CPU 通过 DPI-C 函数读写。 的 SRAM 由 SoC 内部的 RTL 模块实现，无需在 ++ 中额外分配存储空间。 
 
+
+### TODO
+
+- [DiffTest架构切换] 优化 DiffTest 构建流程，让 NPC 与 ysyxSoC 根据 ARCH 自动选择并复用匹配地址映射的 NEMU 参考库，无需手动切换 CONFIG_YSYXSOC 或重新编译。
