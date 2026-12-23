@@ -63,17 +63,13 @@ bool init_monitor(int argc, char *argv[]) {
 
 #ifdef CONFIG_YSYXSOC
   int img_size = mrom_load(img_file);
+  flash_load("/home/cddaaaa/Projects/ysyx/ysyx-workbench-cddaaaa/my-test/c/build/char_test.bin");
 #else
   int img_size = pmem_load(img_file);
 
   #endif
   if (img_size < 0) return false;
 
-  // Initialize fixed data for the Flash read test.
-  static const uint8_t flash_test_data[] = {
-    0x78, 0x56, 0x34, 0x12,
-  };
-  memcpy(flash, flash_test_data, sizeof(flash_test_data));
   IFDEF(DIFFTEST,init_difftest(diff_so_file, img_size, difftest_port));
 
   init_sdb();

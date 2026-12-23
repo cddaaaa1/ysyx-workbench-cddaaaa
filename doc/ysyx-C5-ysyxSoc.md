@@ -66,40 +66,21 @@ UART 使用地址低三位作为寄存器偏移，对应 `uart_top_apb.v` 中的
 **编译和链接**
 
 ```
-# 编译并链接，程序自己提供 _start
-riscv64-linux-gnu-gcc \
-  -march=rv32e \
-  -mabi=ilp32e \
-  -Os -ffreestanding -fno-pie -no-pie \
-  -nostdlib -static \
-  -Wl,--build-id=none,-e,_start,-Ttext=0x30000000 \
-  my-test/c/tests/char_test.c \
-  -o ./my-test/c/build/char_test.elf
+riscv-none-elf-gcc -march=rv32e -mabi=ilp32e -Os -nostdlib \
+my-test/c/tests/char_test.c -o my-test/c/build/char_test.elf
 ```
 
 **提取和反汇编**
-`.bin` 不包含 ELF 入口地址或段地址。
-```
-riscv64-linux-gnu-objcopy -O binary ./my-test/c/build/char_test.elf ./my-test/c/build/char_test.bin
-riscv64-linux-gnu-objdump -d ./my-test/c/build/char_test.elf
-```
 
-**RTL**
 ```
-# 将复位 PC 设为 Flash 基址
-make -B -C npc-chisel verilog ARCH=riscv32e-ysyxsoc RESET_PC=0x30000000
+riscv-none-elf-objcopy -O binary ./my-test/c/build/char_test.elf ./my-test/c/build/char_test.bin
+riscv-none-elf-objdump -d ./my-test/c/build/char_test.elf
 ```
 
 **仿真**
 
-程序会进入死循环，所以关闭批处理模式，通过 SDB 执行 100 条指令后退出。此测试验证 UART FIFO 入队时的仿真终端回显，不单独验证 `uart_tx` 串行帧。
-
 ```
-printf 'si 100\nq\n' | make -C npc-chisel sim-run \
-  ARCH=riscv32e-ysyxsoc RESET_PC=0x30000000 \
-  VERILATOR='verilator +define+FAST_FLASH' \
-  BATCH=0 \
-  IMG="$PWD/my-test/c/build/char_test.bin"
+make -C npc-chisel sim-run ARCH=riscv32e-ysyxsoc BATCH=1 IMG="$PWD/my-test/c/build/char_test.bin"
 ```
 
 
@@ -376,10 +357,16 @@ TX_NEG=0, RX_NEG=1
 +-------------+    RX    +---------+     MISO: data    +-------------------+     data     +---------+
 ```
 
+**如何确定访问Flash的TX_NEG和RX_NEG**
 
-**通信时序**
+```v
+always @(posedge sck or posedge reset) begin
+  if (reset)               cmd <= 8'd0;
+  else if (state == cmd_t) cmd <= {cmd[6:0], mosi};
+end
+```
+从机flash在上升沿读mosi, 说明主机在下降沿需要准备好， 所以TX_NEG = 1
 
-TX_NEG=1, RX_NEG=0 
 
 | SCK 边沿 | 主机 | Flash 从机 |
 |---|---|---|
@@ -393,6 +380,41 @@ TX_NEG=1, RX_NEG=0
 
 SPI 03h 读命令规定了两个顺序: 字节按地址递增发送，每个字节内部从 bit 7 发到 bit 0, 及LSB=0 
 所以先发送的是低地址的`0x78`, `SPI_RX0` 中的值为`0x78563412`, AM侧的`flash_read()` 需要再做一次字节交换
+
+
+### 从flash中加载程序
+
+
+**得到char_test镜像**
+
+这是使用默认的链接脚本，段起点是 0x10000，加上这份 ELF 的头部大小 0x94，得到 .text 和 _start 的地址 0x10094。
+```
+riscv-none-elf-gcc -march=rv32e -mabi=ilp32e -Os -nostdlib \
+my-test/c/tests/char_test.c -o my-test/c/build/char_test.elf
+
+riscv-none-elf-objcopy -O binary ./my-test/c/build/char_test.elf ./my-test/c/build/char_test.bin
+riscv-none-elf-objdump -d ./my-test/c/build/char_test.elf
+```
+
+**将镜像从flash拷贝到sram并执行**
+
+由于没有按照sram 的地址链接，所以运行时地址是可能会出错的， 如全局变量
+
+但char_test不会出现这样的问题： 
+1. 程序最后的 j 跳回自身，是根据当前PC偏移0计算
+2. sb写UART用的是绝对地址 0x10000000
+
+```cpp
+int main(const char *args) {
+  uint32_t offset = 0;
+  while(offset < 24){ // 镜像的大小为24字节
+    *(volatile uint32_t *)(SRAM_BASE + offset) = flash_read(offset); 
+    offset += 4; 
+  }
+  asm volatile("jr %0" :: "r"(SRAM_BASE));
+  return 1; // should not reach here 
+}
+```
 
 
 ## 其他问题
