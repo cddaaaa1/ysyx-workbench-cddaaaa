@@ -15,7 +15,7 @@ object Platform {
     def isSkipRef(addr: UInt, isLoad: Bool, isStore: Bool): Bool =  isMmio(addr, isLoad, isStore)
   }
 
-  case object YsyxSoC extends Platform(0x20000000L) {
+  case object YsyxSoC extends Platform(0x30000000L) {
     private def isMmio(addr: UInt, isLoad: Bool, isStore: Bool): Bool =
       (isLoad || isStore) && addr >= "h1000_0000".U && addr < "h1000_1000".U
 

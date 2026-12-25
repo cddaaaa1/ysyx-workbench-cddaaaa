@@ -32,7 +32,7 @@ int pmem_load(const char *path)
   return (int)size;
 }
 
-void flash_load(const char *path)
+int flash_load(const char *path)
 {
   FILE *fp = fopen(path, "rb");
   assert(fp != NULL);
@@ -43,6 +43,7 @@ void flash_load(const char *path)
 
   assert(size > 0);
   printf("[flash-RTL] %s: %u bytes loaded at 0x%08x\n", path, (unsigned)size, FLASH_BASE);
+  return (int)size;
 }
 
 int mrom_load(const char *path)

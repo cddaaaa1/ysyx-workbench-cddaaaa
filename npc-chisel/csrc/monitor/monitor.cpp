@@ -62,8 +62,9 @@ bool init_monitor(int argc, char *argv[]) {
   sim_reset(100);
 
 #ifdef CONFIG_YSYXSOC
-  int img_size = mrom_load(img_file);
-  flash_load("/home/cddaaaa/Projects/ysyx/ysyx-workbench-cddaaaa/my-test/c/build/char_test.bin");
+  // int img_size = mrom_load(img_file);
+  // int img_size = flash_load("/home/cddaaaa/Projects/ysyx/ysyx-workbench-cddaaaa/my-test/c/build/char_test.bin");
+  int img_size = flash_load(img_file);
 #else
   int img_size = pmem_load(img_file);
 

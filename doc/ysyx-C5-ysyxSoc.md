@@ -2,15 +2,29 @@
 
 ## 接入 ysyxSoc 并测试mrom 
 
-### 存储相关设备
+### 地址映射
 
-| 存储设备 | 典型存放内容 | 主要特性 |
-|---|---|---|
-| MROM | 固定启动指令、只读常量 | 只读，断电不丢。CPU 可以从中取指，不能用 sw 修改内容。 |
-| Flash | 程序镜像，包括指令、只读常量、已初始化变量的初始值 | 断电不丢，可擦写。支持 XIP 时，CPU 可直接从中取指。 |
-| PSRAM | 运行时的栈、堆、全局变量，也可存放加载进来的指令 | 可读写，断电丢失，芯片内部处理刷新。当前 SoC 映射 4 MiB。 |
-| SDRAM | 运行时的栈、堆、全局变量、指令，以及较大的数组或缓冲区 | 可读写，断电丢失，需要控制器定期刷新。当前 SoC 映射 32 MiB。 |
-| SRAM | 启动阶段的小栈、临时变量、小缓冲区，也可存放短程序 | 片上、访问延迟低、无需刷新，断电丢失。当前 SoC 映射 8 KiB。 |
+| 地址范围 | 设备 | 大小 | 读写属性 | 用途 |
+|----------|------|------|----------|------|
+| `0x02000000–0x0200FFFF` | CLINT | 64 KB | R/W | 定时器/中断控制 |
+| `0x0F000000–0x0F001FFF` | SRAM | 8 KB | R/W | 第二级BL + 栈空间 |
+| `0x10000000–0x10000FFF` | UART16550 | 4 KB | R/W | 串口通信 |
+| `0x10001000–0x10001FFF` | SPI master | 4 KB | R/W | Flash 控制器 |
+| `0x10011000–0x10011FFF` | PS2 键盘 | 4 KB | R | 键盘输入 |
+| `0x20000000–0x20000FFF` | MROM | 4 KB | R | 第一级 Bootloader |
+| `0x21000000–0x211FFFFF` | VGA 帧缓冲 | 2 MB | W | 显示输出 |
+| `0x30000000–0x3FFFFFFF` | Flash | 16 MB | R | 第一级 Bootloader，程序加载 |
+| `0x80000000–0x803FFFFF` | PSRAM | 4 MB | R/W | 堆空间 |
+| `0xA0000000–0xA3FFFFFF` | SDRAM | 64 MB | R/W | 主内存 (程序运行) |
+
+| 存储单元 | 特性 |
+|---|---|
+| MROM  | 掉电保存，出厂后不可修改 |
+| Flash | 掉电保存，可擦写，写入慢 |
+| SRAM  | 读写快，容量小，成本高   |
+| PSRAM | 容量较大，自动刷新，接口简单 |
+| SDRAM | 容量大，带宽高，控制复杂 |
+
 
 ### 设备读取长度
 
@@ -183,6 +197,12 @@ addr = SRAM_BASE;
 
 ### bootloader
 
+  | 节      | 起始地址   | 结束地址（不含） | 加载地址   | 大小（B） |
+  | ------- | ---------- | ---------------- | ---------- | --------- |
+  | `.data` | 0x0f000000 | 0x0f000020       | 0x30001184 | 32        |
+  | `.bss`  | 0x0f000020 | 0x0f000034       | 无需加载   | 20        |
+
+
 ```c
 static void boot_load(void) {
   size_t data_size = (uintptr_t)&_data_end - (uintptr_t)&_data_start;
@@ -194,8 +214,6 @@ static void boot_load(void) {
 ```
 
 
-
-
 ## 通过串口输出
 
 
@@ -204,6 +222,7 @@ static void boot_load(void) {
 - `make -C am-kernels/kernels/hello ARCH=riscv32e-ysyxsoc run` 串口只输出16个字符`"Hello, AbstractM"` 
 
 - 原因: 16 个字符是发送 FIFO 的深度。当前没有初始化UART，transmitter 拿不到 enable 节拍来出队FIFO, 写满 16 个字符后就不再接受新字符
+
 
 
 ### UART16550初始化和传输
@@ -256,6 +275,7 @@ SS：  从设备片选信号, 拉低选择
 MOSI：主设备输出/从设备输入引脚
 MISO：主设备输入/从设备输出引脚
 
+
 **SPI Master 设备寄存器**
 
 基址为 `0x1000_1000`。下列偏移按字节计算。
@@ -269,11 +289,13 @@ MISO：主设备输入/从设备输出引脚
 0x18                    SS           选择从机，bit n 写 1 选中第 n 个，如 0x80 选择 bitrev
 ```
 
+
 **通信模式**
 
 CPOL: 时钟空闲状态电平， 主机侧用TX_REG保存
 CPHA: 在哪个边沿发送/采样数据, 
 如Mode 0: CPOL=0, SCK空闲是为低; CPHA=1，主从机一致，在上沿发送数据，在下升沿读取数据。
+
 
 **CTRL**
 
@@ -346,7 +368,6 @@ TX_NEG=0, RX_NEG=1
 
 
 
-
 ### 通过 SPI 总线访问 Flash
 
 
@@ -356,6 +377,7 @@ TX_NEG=0, RX_NEG=1
 |             |<---------|         |<------------------|                   |<-------------|         |
 +-------------+    RX    +---------+     MISO: data    +-------------------+     data     +---------+
 ```
+
 
 **如何确定访问Flash的TX_NEG和RX_NEG**
 
@@ -396,6 +418,7 @@ riscv-none-elf-objcopy -O binary ./my-test/c/build/char_test.elf ./my-test/c/bui
 riscv-none-elf-objdump -d ./my-test/c/build/char_test.elf
 ```
 
+
 **将镜像从flash拷贝到sram并执行**
 
 由于没有按照sram 的地址链接，所以运行时地址是可能会出错的， 如全局变量
@@ -415,6 +438,57 @@ int main(const char *args) {
   return 1; // should not reach here 
 }
 ```
+
+
+### APB 协议
+
+![APB 协议状态机（IDLE、SETUP、ACCESS）](../pic/C5_APB_状态机.png)
+
+| APB信号   | 功能         |
+|-----------|--------------|
+| `paddr`   | 访问地址     |
+| `psel`    | 选中从设备   |
+| `penable` | 进入访问阶段 |
+| `pprot`   | 访问保护属性 |
+| `pwrite`  | 1 写，0 读   |
+| `pwdata`  | 写数据       |
+| `pstrb`   | 写字节掩码   |
+| `pready`  | 从设备就绪   |
+| `prdata`  | 读数据       |
+| `pslverr` | 访问出错     |
+
+
+
+### AXITOAPB 
+
+
+握手完成条件为 `psel && penable && pready`。
+
+**[AXI4ToAPB 状态机](../ysyxSoC/src/amba/AXI4ToAPB.scala#L49)**
+
+![SPI_RX 读时序 · APB 协议阶段与 AXI4ToAPB 状态对照](../pic/C5_AXI4ToAPB_读时序.png)
+
+
+
+### 通过XIP访问flash
+
+**地址映射**
+
+| 地址空间                  | 谁访问 SPI Master 寄存器           |
+| ------------------------- | ---------------------------------- |
+| `0x10001000 ~ 0x10001fff` | CPU 通过 APB 直接读写寄存器        |
+| `0x30000000 ~ 0x3fffffff` | XIP 状态机通过 `flash_xip_in` 访问 |
+
+**状态机**
+
+**[APBSPI 内部的 XIP 状态机](../ysyxSoC/src/device/SPI.scala#L65)**
+
+**XIP 读 Flash 时序**
+
+CPU 从 `0x30000000` 读取 `char_test.bin` 的第一条指令
+
+
+![XIP 状态机时序，上半图写 SPI 寄存器，下半图轮询 CTRL 并读取 RX0](../pic/C5_XIP_SPI_状态机时序.png)
 
 
 ## 其他问题
@@ -453,6 +527,53 @@ UART 用 `$write("%c", data_in)` 打印字符。Verilator 编译选项 `--autofl
 **解释**
 之前，NPC 的 PMEM 由仿真侧的 C++ 数组实现，CPU 通过 DPI-C 函数读写。 的 SRAM 由 SoC 内部的 RTL 模块实现，无需在 ++ 中额外分配存储空间。 
 
+
+
+### APB 的反压
+
+**反压**: 后面的模块未能及时处理上级模块的输入数据时，通过一个Ready信号告诉自己前面的模块暂停数据传输
+
+在 ACCESS 阶段：
+- PREADY = 0：从设备施加反压，主设备保持 PSEL、PENABLE、地址及控制信号不变。
+- PREADY = 1：握手完成，主设备必须接收响应。
+
+
+### String 
+
+
+**问题**
+
+`writing section '.bss' at huge (ie negative) file offset`
+
+`objcopy` 尝试将 `.bss` 写入 BIN 镜像时，读到的 LMA 小于镜像(flash)起始地址，算出的文件偏移量为负数
+
+
+**分析**
+
+cpu-tests/string.c  中 声明了这个全局变量`char str[20];`
+
+同一 LOAD 段内，VMA 和 LMA 的对齐规则不一致，破坏了段内的地址映射关系。ALIGN(4) 使两者恢复一致。
+
+```text
+       SRAM (VMA)                 Flash (LMA)
+
+0x0f000000 +----------+   0x30000394 +----------+
+           | .data    |              | .data    |
+           | 30 Bytes |              | 30 Bytes |
+0x0f00001e +----------+   0x300003b2 +----------+
+           | Padding  |              | .bss     |
+0x0f000020 +----------+              |          |
+           | .bss     |              |          |
+           +----------+              +----------+
+```
+
+**解决**
+
+链接脚本中显式声明 .bss 的对齐要求
+
+```
+.bss : ALIGN(4) 
+```
 
 ### TODO
 
