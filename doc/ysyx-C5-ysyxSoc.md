@@ -491,6 +491,30 @@ CPU 从 `0x30000000` 读取 `char_test.bin` 的第一条指令
 ![XIP 状态机时序，上半图写 SPI 寄存器，下半图轮询 CTRL 并读取 RX0](../pic/C5_XIP_SPI_状态机时序.png)
 
 
+
+### 通过中断等待SPI master传输完成 
+
+**之前**
+
+``` scala
+is(s_wait) {
+  state := Mux(fire && !mspi.io.in.prdata(go), s_rx, s_wait) // 通过轮询GO 
+}
+```
+
+**修改后**
+
+``` scala
+
+flash_xip_in.psel    := state =/= s_idle && state =/= s_wait //  在s_wait 等待期间停止访问 SPI Master（mspi）
+
+is(s_wait) {
+  state := Mux(mspi.io.spi_irq_out, s_rx, s_wait)  // 等待中断信号 
+}
+```
+
+
+
 ## 其他问题
 
 
