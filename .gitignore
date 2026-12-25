@@ -6,6 +6,7 @@
 !/nemu/*
 !/nexus-am/*
 !/doc/**
+/doc/tmp/
 !/my-test/**
 !/nanos-lite/*
 !/navy-apps/*
